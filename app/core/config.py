@@ -7,18 +7,15 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     
     # AI API Keys (Required - will throw error if missing from .env)
-    OPENAI_API_KEY: str
+    GOOGLE_API_KEY: str
     TAVILY_API_KEY: str
     
     # Database
     DATABASE_URL: str = "postgresql+asyncpg://user:pass@localhost/revops_db"
 
-    # Pydantic Settings Config
-    model_config = SettingsConfigDict(
-        env_file=".env", 
-        env_file_encoding="utf-8",
-        extra="ignore" # Ignore extra env vars not defined here
-    )
+    MODEL_NAME: str = "gemini-2.0-flash" 
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 @lru_cache
 def get_settings():
