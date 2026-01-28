@@ -1,8 +1,7 @@
 import asyncio
 import logging
-# Notice: No more google.api_core!
-from google import genai
-from google.genai import errors  # Use the SDK's built-in errors
+import openai  # Correct library for Groq/OpenRouter
+from openai import AsyncOpenAI  # Use Async for FastAPI
 from tavily import TavilyClient
 from app.core.config import settings
 
@@ -10,38 +9,47 @@ logger = logging.getLogger(__name__)
 
 class ResearchService:
     def __init__(self):
-        # The new SDK actually supports built-in retries. We'll set it up here.
-        self.client = genai.Client(api_key=settings.GOOGLE_API_KEY)
+        # We use AsyncOpenAI to prevent blocking your FastAPI server
+        self.client = AsyncOpenAI(
+            base_url="https://api.groq.com/openai/v1",
+            api_key=settings.GROQ_API_KEY
+        )
         self.tavily = TavilyClient(api_key=settings.TAVILY_API_KEY)
 
     async def perform_company_research(self, company_name: str, industry: str):
         # 1. Tavily Search with Fallback
         try:
             search_query = f"{company_name} {industry} value proposition and news"
-            search_results = self.tavily.search(query=search_query, search_depth="basic")
+            # Tavily is currently synchronous; we wrap it to keep it non-blocking
+            search_results = await asyncio.to_thread(
+                self.tavily.search, query=search_query, search_depth="basic"
+            )
         except Exception as e:
             logger.warning(f"Tavily Search failed: {e}. Falling back to AI knowledge.")
-            search_results = "No recent web data found. Use your internal knowledge."
+            search_results = "No recent web data found."
 
-        # 2. Gemini Research with Native Error Handling
+        # 2. AI Research with Proper Groq/OpenAI Error Handling
         prompt = f"Analyze this company: {company_name} in {industry}. Context: {search_results}"
         
         try:
-            # We use the native client to generate content
-            response = self.client.models.generate_content(
+            response = await self.client.chat.completions.create(
                 model=settings.MODEL_NAME,
-                contents=prompt
+                messages=[{"role": "user", "content": prompt}]
             )
-            return response.text
+            return response.choices[0].message.content
 
-        except errors.ClientError as e:
-            # This catches 429 (Rate Limit) and 403 (Permission) errors
-            if "429" in str(e):
-                logger.error("Gemini Quota Exhausted (Limit 0). Check AI Studio Billing.")
-                return "Error: AI rate limit reached. Please verify your Google AI Studio quota."
-            logger.error(f"Gemini Client Error: {e}")
-            return f"Error: AI service returned an error ({e.status_code})"
+        except openai.RateLimitError:
+            logger.error("Groq Rate Limit Hit (429).")
+            return "Error: The AI service is currently busy. Please try again in a moment."
+            
+        except openai.AuthenticationError:
+            logger.error("Groq API Key is invalid or missing.")
+            return "Error: AI authentication failed. Check your API configuration."
+            
+        except openai.APIError as e:
+            logger.error(f"Groq API Error: {e}")
+            return f"Error: The AI service returned an error."
             
         except Exception as e:
             logger.error(f"Unexpected Research Error: {e}")
-            return "Error: An unexpected error occurred during AI research."
+            return "Error: An unexpected error occurred."
