@@ -11,5 +11,33 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  backend:
+    build: .
+    container_name: revops_api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://user:password@db:5432/revops
+    depends_on:
+      - db
+
+  # 🆕 NEW SERVICE
+  frontend:
+    build: .
+    container_name: revops_ui
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    environment:
+      # This tells Streamlit to look for the API inside the docker network
+      API_URL: http://backend:8000/api/v1 
+    # Override the default command to run Streamlit instead of Uvicorn
+    command: ["uv", "run", "streamlit", "run", "frontend/main.py", "--server.port=8501", "--server.address=0.0.0.0"]
+    depends_on:
+      - backend
+
 volumes:
   postgres_data:

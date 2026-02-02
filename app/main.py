@@ -2,11 +2,19 @@ from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.api.v1.endpoints import router as v1_router
+# 1. Import your engine and Base
+from app.core.db import engine, Base 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # This runs when the server starts
     print(f"🚀 RevOps AI Engine Online | Model: {settings.MODEL_NAME}")
+    
+    # 2. Create tables in PostgreSQL if they don't exist
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    print("✅ Database tables initialized (if they didn't exist)")
+    
     yield
     # This runs when the server stops
     print("🛑 AI Engine Shutting Down")

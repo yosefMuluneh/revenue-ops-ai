@@ -25,7 +25,7 @@ async def start_research(
     
     # 2. Save to Database using Repository
     repo = LeadRepository(db)
-    lead = await repo.create_lead(
+    lead = await repo.create_or_update_lead(
         company=request.company,
         industry=request.industry,
         research=summary

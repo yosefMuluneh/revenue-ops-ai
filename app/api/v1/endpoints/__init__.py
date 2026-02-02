@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from .research import router as research_router
 from .leads import router as leads_router
+from .outreach import router as outreach_router
 
 # This is the "Parent" router for all v1 endpoints
 router = APIRouter()
@@ -9,3 +10,4 @@ router = APIRouter()
 # This makes endpoints available at /api/v1/research and /api/v1/leads
 router.include_router(research_router, prefix="/research", tags=["Research"])
 router.include_router(leads_router, prefix="/leads", tags=["Leads"])
+router.include_router(outreach_router, prefix="/outreach", tags=["Outreach"])
