@@ -1,8 +1,10 @@
-# app/services/outreach.py
 import json
+import logging
 from openai import AsyncOpenAI
 from app.core.config import settings
 from app.repositories.lead_repo import LeadRepository
+
+logger = logging.getLogger(__name__)
 
 class OutreachService:
     def __init__(self, repo: LeadRepository):
@@ -17,34 +19,53 @@ class OutreachService:
         if not lead:
             return {"error": "Lead not found"}
 
+        # 🚀 Improved Prompt: Leverages the Deep Research headers
         prompt = f"""
-        Write a 3-sentence cold email to {lead.company} based on this research: {lead.research_summary}.
+        You are an expert Sales Development Representative. 
+        Write a hyper-personalized 3-paragraph outreach email to {lead.company} ({lead.industry}).
         
+        RESEARCH DOSSIER:
+        {lead.research_summary}
+        
+        INSTRUCTIONS:
+        1. REFERENCE A HOOK: Start by mentioning a specific detail from the 'Financial & News Triggers' or 'Personalization Hooks' sections.
+        2. CONNECT VALUE: Briefly explain how we help companies navigating 'Strategic Shifts' like theirs.
+        3. CTA: End with a low-friction question (e.g., "Open to a brief exchange on how we support {lead.company}'s growth?").
+        
+        OUTPUT FORMAT:
         You MUST return a JSON object with exactly these two keys:
-        "subject": A short, punchy subject line.
-        "body": The email body with line breaks (\n).
+        "subject": A short, intriguing subject line (avoid "Quick Question").
+        "body": The email body. Use double newlines (\\n\\n) between paragraphs.
         
-        Rules:
-        - No 'Here is your email' or 'Sure!'.
-        - Professional tone.
+        CONSTRAINTS:
+        - Paragraphs only. No bullet points.
+        - No 'Dear [Name]' if name is unknown, use 'Hi there' or 'Hi [Company] Team'.
+        - Absolute professional polish. No AI-style preamble.
         """
 
-        response = await self.client.chat.completions.create(
-            model=settings.MODEL_NAME,
-            messages=[{"role": "user", "content": prompt}],
-            # This forces the AI to output valid JSON
-            response_format={"type": "json_object"}, 
-            temperature=0.7
-        )
+        try:
+            response = await self.client.chat.completions.create(
+                model=settings.MODEL_NAME,
+                messages=[{"role": "user", "content": prompt}],
+                response_format={"type": "json_object"}, 
+                temperature=0.6 # Slightly lower for more consistent professional tone
+            )
 
-        # 1. Parse the JSON string into a Python dict
-        raw_content = response.choices[0].message.content
-        data = json.loads(raw_content)
-        
-        subject = data.get("subject", "Quick Question")
-        body = data.get("body", "")
+            # 1. Parse JSON safely
+            raw_content = response.choices[0].message.content
+            data = json.loads(raw_content)
+            
+            subject = data.get("subject", f"Strategy for {lead.company}")
+            body = data.get("body", "")
 
-        # 2. Save structured data using the new repo method
-        await self.repo.update_lead_email(lead_id, subject, body)
+            # 2. Save structured data
+            await self.repo.update_lead_email(lead_id, subject, body)
+            
+            return {"subject": subject, "body": body}
 
-        return data
+        except json.JSONDecodeError as e:
+            logger.error(f"JSON Parsing Error for Lead {lead_id}: {e}")
+            return {"error": "Failed to parse AI response."}
+        except Exception as e:
+            logger.error(f"Email Generation Error for Lead {lead_id}: {e}")
+            return {"error": str(e)}
