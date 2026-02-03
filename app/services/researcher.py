@@ -39,29 +39,51 @@ class ResearchService:
                 return "Web search failed. Proceed with internal knowledge."
 
     async def perform_company_research(self, company_name: str, industry: str):
-        # 1. Real Google Search
-        search_query = f"{company_name} {industry} latest news and business challenges 2026"
-        search_results = await self._search_google(search_query)
+        # 1. Define targeted Deep Research queries
+        queries = {
+            "financials": f"{company_name} financial news funding revenue growth 2025 2026",
+            "strategy": f"{company_name} {industry} new products mergers acquisitions expansion",
+            "leadership": f"{company_name} leadership team recent news LinkedIn announcements"
+        }
 
-        # 2. AI Analysis using Groq/Llama-3
+        # 2. Execute searches in parallel for speed
+        import asyncio
+        search_tasks = [self._search_google(q) for q in queries.values()]
+        results = await asyncio.gather(*search_tasks)
+        
+        # Mapping results back to their categories
+        fin_data, strat_data, lead_data = results
+
+        # 3. AI Analysis with "Personalization Hooks" Prompt
         prompt = f"""
-        Analyze the company '{company_name}' in the '{industry}' industry.
+        You are a Deep Research Agent. Analyze '{company_name}' ({industry}) using these sources:
         
-        Using this live Google data:
-        {search_results}
+        FINANCIAL NEWS: {fin_data}
+        STRATEGY/MERGERS: {strat_data}
+        LEADERSHIP/PEOPLE: {lead_data}
         
-        Task:
-        1. Identify 2-3 specific business challenges they are currently facing.
-        2. Summarize their value proposition.
-        3. Write a concise research summary for a sales dashboard.
+        TASK: Create a structured dossier for a Sales Rep. Use the following headers:
+        
+        ### 💰 Financial & News Triggers
+        (Identify funding, growth metrics, or big news)
+        
+        ### 🚀 Strategic Shifts
+        (Identify new products, pivots, or acquisitions)
+        
+        ### 👤 Personalization Hooks
+        (Identify leadership changes or specific topics for a cold email)
+        
+        ### 📊 Concise Summary
+        (One paragraph for the dashboard)
         """
         
         try:
             response = await self.client.chat.completions.create(
                 model=settings.MODEL_NAME,
-                messages=[{"role": "user", "content": prompt}]
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.2  # Lower temperature for more factual analysis
             )
             return response.choices[0].message.content
         except Exception as e:
             logger.error(f"Research Error: {e}")
-            return "Error generating research summary."
+            return "Error generating deep research summary."
