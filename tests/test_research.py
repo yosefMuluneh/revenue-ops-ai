@@ -155,6 +155,45 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(filtered.strategic_shifts, [])
 
+    def test_filter_removes_stock_valuation_multiples_from_financial_triggers(self):
+        source = make_evidence_source(
+            "S05",
+            "financials",
+            "Microsoft shares were trading at approximately 20 times earnings in July 2026.",
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft shares were trading at approximately 20 times earnings.",
+                    source_ids=["S05"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.financial_news_triggers, [])
+
+    def test_filter_removes_stale_financial_publications(self):
+        source = make_evidence_source(
+            "S04",
+            "financials",
+            "Example Co reported revenue of $10 billion for the year.",
+            published_at="December 2023",
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Example Co reported revenue of $10 billion for the year.",
+                    source_ids=["S04"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.financial_news_triggers, [])
+
     def test_filter_keeps_recent_supported_partnership(self):
         source = make_evidence_source(
             "S06",
