@@ -34,12 +34,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    bind = op.get_bind()
-    inspector = sa.inspect(bind)
-    existing_columns = {column["name"] for column in inspector.get_columns("leads")}
+    """Keep reconciled columns: this migration cannot know which pre-existed.
 
-    if "email_body" in existing_columns:
-        op.drop_column("leads", "email_body")
-
-    if "email_subject" in existing_columns:
-        op.drop_column("leads", "email_subject")
+    Existing databases may already contain these columns and their data even
+    though the earlier Alembic history did not record them. Dropping them on
+    downgrade would therefore risk deleting user data. The reconciliation is
+    intentionally irreversible; a future schema migration can manage removal
+    explicitly if the application ever stops using these fields.
+    """
+    pass
