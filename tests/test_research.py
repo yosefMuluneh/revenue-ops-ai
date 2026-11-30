@@ -275,6 +275,80 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(filtered.financial_news_triggers, [])
 
+    def test_filter_rejects_financial_source_older_than_365_days(self):
+        source = make_evidence_source(
+            "S04",
+            "financials",
+            "Microsoft revenue grew 12% in the fourth quarter of 2024.",
+            published_at="Jan 29, 2025",
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft revenue grew 12% in the fourth quarter of 2024.",
+                    source_ids=["S04"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.financial_news_triggers, [])
+
+    def test_filter_rejects_undated_financial_source(self):
+        source = make_evidence_source(
+            "S04",
+            "financials",
+            "Microsoft generated $100 billion in revenue over the full 2026 fiscal year.",
+            published_at=None,
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft generated $100 billion in revenue over the full 2026 fiscal year.",
+                    source_ids=["S04"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.financial_news_triggers, [])
+
+    def test_filter_rejects_completed_wording_for_future_announcement(self):
+        source = make_evidence_source(
+            "S09",
+            "strategy",
+            "Microsoft Azure will become the first hyperscale cloud provider to deploy the technology.",
+        )
+        synthesis = ResearchSynthesis(
+            strategic_shifts=[
+                ResearchClaim(
+                    statement="Microsoft Azure became the first hyperscale cloud provider to deploy the technology.",
+                    source_ids=["S09"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.strategic_shifts, [])
+
+    def test_renderer_deduplicates_citations_embedded_in_model_statement(self):
+        synthesis = ResearchSynthesis(
+            concise_summary=[
+                ResearchClaim(
+                    statement="Microsoft revenue grew 12% in Q4 2024 (S01) [S01]",
+                    source_ids=["S01"],
+                )
+            ]
+        )
+
+        rendered = ResearchService._render_synthesis(synthesis)
+
+        self.assertIn("- Microsoft revenue grew 12% in Q4 2024 [S01]", rendered)
+        self.assertEqual(rendered.count("[S01]"), 1)
+
     def test_filter_removes_stale_financial_publications(self):
         source = make_evidence_source(
             "S04",
