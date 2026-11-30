@@ -14,12 +14,16 @@ An AI-assisted revenue operations application for researching prospective compan
 ### Request flow
 
 1. The dashboard submits a company and industry to `POST /api/v1/research/`.
-2. The research service performs web searches and asks the configured language model to synthesize a company dossier.
-3. The lead repository stores the research in PostgreSQL.
-4. The dashboard loads leads from `GET /api/v1/leads/`.
-5. A user can request an outreach draft through `POST /api/v1/outreach/{lead_id}/generate-email`.
+2. The research service runs three targeted Serper searches concurrently.
+3. Search records retain category, title, URL, snippet, provider publication date when available, and retrieval timestamp.
+4. The synthesis step receives only successfully retrieved evidence. If every search fails, the request stops rather than asking the model to rely on internal knowledge.
+5. The lead repository stores both the generated dossier and structured source records in PostgreSQL.
+6. The dashboard loads leads from `GET /api/v1/leads/`.
+7. A user can request an outreach draft through `POST /api/v1/outreach/{lead_id}/generate-email`.
 
-The research workflow is currently a predefined search-and-synthesis pipeline. Dynamic agent planning, evidence-level citations, evaluation, and human approval are planned future stages.
+Search requests use a configurable timeout and bounded exponential-backoff retries. Partial search failure is tolerated when at least one query returns usable evidence; complete search failure is reported as an upstream error.
+
+Dynamic agent planning, claim-level citations, evidence sufficiency checks, evaluation, and human approval are planned future stages.
 
 ## Requirements
 
@@ -47,6 +51,9 @@ MODEL_NAME=llama-3.3-70b-versatile
 SERPER_API_KEY=your_serper_api_key
 DB_ECHO=false
 LOG_LEVEL=INFO
+RESEARCH_TIMEOUT_SECONDS=10
+RESEARCH_MAX_RETRIES=2
+RESEARCH_RETRY_BASE_DELAY=0.5
 ```
 
 Apply the database schema using Alembic:
@@ -89,7 +96,7 @@ docker compose exec backend uv run alembic upgrade head
 
 ## Tests
 
-The baseline test suite uses Python's standard-library `unittest` runner:
+The test suite uses Python's standard-library `unittest` runner:
 
 ```powershell
 uv run python -m unittest discover -s tests -t . -v
@@ -114,5 +121,8 @@ The application does not create or mutate database tables during startup. Keep s
 | `MODEL_NAME` | No | Model identifier; defaults to `llama-3.3-70b-versatile` |
 | `DB_ECHO` | No | Enable SQLAlchemy SQL logging; defaults to `false` |
 | `LOG_LEVEL` | No | Application log level; defaults to `INFO` |
+| `RESEARCH_TIMEOUT_SECONDS` | No | Per-request search timeout; defaults to `10` |
+| `RESEARCH_MAX_RETRIES` | No | Number of retries for transient search failures; defaults to `2` |
+| `RESEARCH_RETRY_BASE_DELAY` | No | Base delay in seconds for exponential backoff; defaults to `0.5` |
 
 Never commit a populated `.env` file or API credentials.

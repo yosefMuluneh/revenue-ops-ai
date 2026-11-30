@@ -7,11 +7,15 @@ class Settings(BaseSettings):
     DATABASE_URL: str
 
     GROQ_API_KEY: str
-    MODEL_NAME: str = "llama-3.3-70b-versatile"
+    MODEL_NAME: str = "openai/gpt-oss-120b"
     SERPER_API_KEY: str
 
     DB_ECHO: bool = False
     LOG_LEVEL: str = "INFO"
+
+    RESEARCH_TIMEOUT_SECONDS: float = 10.0
+    RESEARCH_MAX_RETRIES: int = 2
+    RESEARCH_RETRY_BASE_DELAY: float = 0.5
 
     model_config = SettingsConfigDict(
         env_file=".env",
