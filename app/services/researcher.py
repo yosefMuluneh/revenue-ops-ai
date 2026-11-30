@@ -469,6 +469,10 @@ STRICT EVIDENCE RULES:
    current status, or future outcomes.
 5. Preserve dates, currency, units, and reporting periods exactly. Distinguish
    fiscal/calendar years, quarters, forecasts, estimates, and actual results.
+   A search-result title may identify an FY/Q4 earnings release while its snippet
+   reports full-year figures. Attribute a metric to a quarter only if the snippet
+   itself explicitly connects that metric to that quarter; never infer metric
+   scope from the title or release label alone.
 6. Financial triggers must be recent company performance, material news, or
    operating developments. Exclude share-price multiples and generic valuation
    commentary unless directly material to a recent company event.
