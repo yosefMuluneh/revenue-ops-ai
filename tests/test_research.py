@@ -2,11 +2,29 @@ from datetime import datetime, timezone
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
 
-from app.schemas.research import ResearchQueryResult, ResearchSource
+from app.schemas.research import (
+    ResearchClaim,
+    ResearchQueryResult,
+    ResearchSource,
+    ResearchSynthesis,
+)
 from app.services.researcher import (
+    ResearchGenerationError,
     ResearchService,
     ResearchUnavailableError,
 )
+
+
+def make_source(source_id="S01"):
+    return ResearchSource(
+        source_id=source_id,
+        category="financials",
+        title="Funding announcement",
+        url="https://example.com/news",
+        snippet="Example Co announced a funding round of $10 million.",
+        published_at="Nov 20, 2026",
+        retrieved_at=datetime.now(timezone.utc),
+    )
 
 
 class ResearchServiceTests(IsolatedAsyncioTestCase):
@@ -29,23 +47,52 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
         self.assertEqual(len(sources), 1)
         self.assertEqual(sources[0].title, "Company raises funding")
         self.assertEqual(sources[0].url, "https://example.com/funding")
-        self.assertEqual(
-            sources[0].snippet,
-            "The company announced a funding round.",
-        )
+        self.assertEqual(sources[0].snippet, "The company announced a funding round.")
         self.assertEqual(sources[0].published_at, "Nov 20, 2026")
         self.assertIsNotNone(sources[0].retrieved_at.tzinfo)
 
+    def test_structured_synthesis_renders_ascii_citations_deterministically(self):
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Example Co announced a $10 million funding round.",
+                    source_ids=["S01"],
+                )
+            ]
+        )
+        rendered = ResearchService._render_synthesis(synthesis)
+
+        self.assertIn(
+            "- Example Co announced a $10 million funding round. [S01]",
+            rendered,
+        )
+        self.assertEqual(rendered.count("[S01]"), 1)
+        self.assertIn("### Concise Summary", rendered)
+        self.assertNotIn("ã", rendered)
+
+    def test_structured_synthesis_rejects_unknown_source_ids(self):
+        content = (
+            '{"financial_news_triggers": ['
+            '{"statement": "Unsupported claim.", "source_ids": ["S99"]}]}'
+        )
+        with self.assertRaises(ResearchGenerationError):
+            ResearchService._parse_synthesis(content, [make_source()])
+
+    def test_structured_synthesis_rejects_malformed_json(self):
+        with self.assertRaises(ResearchGenerationError):
+            ResearchService._parse_synthesis("{not valid json", [make_source()])
+
+    def test_structured_synthesis_rejects_claims_without_sources(self):
+        content = (
+            '{"financial_news_triggers": ['
+            '{"statement": "Claim without evidence.", "source_ids": []}]}'
+        )
+        with self.assertRaises(ResearchGenerationError):
+            ResearchService._parse_synthesis(content, [make_source()])
+
     async def test_partial_search_results_are_synthesized_and_preserved(self):
         service = ResearchService()
-        source = ResearchSource(
-            category="financials",
-            title="Funding announcement",
-            url="https://example.com/news",
-            snippet="A funding announcement was published.",
-            published_at="Nov 20, 2026",
-            retrieved_at=datetime.now(timezone.utc),
-        )
+        source = make_source()
         service._search_google = AsyncMock(
             side_effect=[
                 ResearchQueryResult(
