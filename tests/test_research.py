@@ -27,6 +27,18 @@ def make_source(source_id="S01"):
     )
 
 
+def make_evidence_source(source_id, category, snippet, published_at="Nov 20, 2026"):
+    return ResearchSource(
+        source_id=source_id,
+        category=category,
+        title="Evidence record",
+        url=f"https://example.com/{source_id.lower()}",
+        snippet=snippet,
+        published_at=published_at,
+        retrieved_at=datetime.now(timezone.utc),
+    )
+
+
 class ResearchServiceTests(IsolatedAsyncioTestCase):
     def test_parse_sources_preserves_title_url_snippet_and_date(self):
         sources = ResearchService._parse_sources(
@@ -97,6 +109,137 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
         self.assertIn("- Revenue was $10 billion. [S01]", rendered)
         self.assertNotIn("â", rendered)
         self.assertNotIn("\u0080", rendered)
+
+    def test_claim_support_requires_all_numeric_values_in_the_snippet(self):
+        source = make_evidence_source(
+            "S01",
+            "financials",
+            "Microsoft reported revenue of $92.28 billion for its first quarter "
+            "of fiscal year 2027.",
+        )
+
+        self.assertTrue(
+            ResearchService._claim_source_supports(
+                "Microsoft reported revenue of $92.28 billion in Q1 FY2027.",
+                source,
+            )
+        )
+        self.assertFalse(
+            ResearchService._claim_source_supports(
+                "Microsoft reported revenue of $99.00 billion in Q1 FY2027.",
+                source,
+            )
+        )
+
+    def test_filter_removes_historical_acquisitions_from_strategic_shifts(self):
+        source = make_evidence_source(
+            "S08",
+            "strategy",
+            "Microsoft announced in January 2022 that it would acquire "
+            "Activision Blizzard for $68.7 billion.",
+            published_at="January 2022",
+        )
+        synthesis = ResearchSynthesis(
+            strategic_shifts=[
+                ResearchClaim(
+                    statement=(
+                        "Microsoft announced in January 2022 that it would "
+                        "acquire Activision Blizzard for $68.7 billion."
+                    ),
+                    source_ids=["S08"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.strategic_shifts, [])
+
+    def test_filter_keeps_recent_supported_partnership(self):
+        source = make_evidence_source(
+            "S06",
+            "strategy",
+            "Microsoft entered a strategic partnership with Commvault on June 24, 2026.",
+        )
+        synthesis = ResearchSynthesis(
+            strategic_shifts=[
+                ResearchClaim(
+                    statement=(
+                        "Microsoft entered a strategic partnership with "
+                        "Commvault on June 24, 2026."
+                    ),
+                    source_ids=["S06"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(len(filtered.strategic_shifts), 1)
+        self.assertEqual(filtered.strategic_shifts[0].source_ids, ["S06"])
+
+    def test_filter_removes_unrelated_personalization_hooks(self):
+        source = make_evidence_source(
+            "S15",
+            "leadership",
+            "Microsoft declared a Code Red initiative after a 24-hour outage.",
+        )
+        synthesis = ResearchSynthesis(
+            personalization_hooks=[
+                ResearchClaim(
+                    statement=(
+                        'Microsoft declared a "Code Red" initiative after '
+                        "a 24-hour outage."
+                    ),
+                    source_ids=["S15"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.personalization_hooks, [])
+
+    def test_filter_keeps_directly_supported_executive_role(self):
+        source = make_evidence_source(
+            "S11",
+            "leadership",
+            "Satya Nadella is Chairman and Chief Executive Officer of Microsoft.",
+        )
+        synthesis = ResearchSynthesis(
+            personalization_hooks=[
+                ResearchClaim(
+                    statement=(
+                        "Satya Nadella is Chairman and Chief Executive "
+                        "Officer of Microsoft."
+                    ),
+                    source_ids=["S11"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(len(filtered.personalization_hooks), 1)
+
+    def test_filter_rejects_claim_when_cited_source_category_is_wrong(self):
+        source = make_evidence_source(
+            "S01",
+            "financials",
+            "Microsoft reported revenue of $92.28 billion in its first quarter.",
+        )
+        synthesis = ResearchSynthesis(
+            strategic_shifts=[
+                ResearchClaim(
+                    statement="Microsoft reported revenue of $92.28 billion.",
+                    source_ids=["S01"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.strategic_shifts, [])
 
     def test_structured_synthesis_rejects_unknown_source_ids(self):
         content = (
