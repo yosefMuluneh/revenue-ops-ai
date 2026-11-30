@@ -225,10 +225,10 @@ class ResearchService:
         active_fiscal_years = set()
         for clause in clauses:
             explicit_years = set(
-                re.findall(r"\\bfiscal(?: year)?\\s+(20\\d{2})\\b", clause)
+                re.findall(r"\bfiscal(?: year)?\s+(20\d{2})\b", clause)
             )
             explicit_years.update(
-                f"20{year}" for year in re.findall(r"\\bfy\\s?(20)?(\\d{2})\\b", clause)
+                f"20{year}" for year in re.findall(r"\bfy\s?(?:20)?(\d{2})\b", clause)
             )
             if explicit_years:
                 active_fiscal_years = explicit_years
@@ -238,8 +238,8 @@ class ResearchService:
         for year in claimed_fiscal_years:
             full_year = f"20{year}"
             if not any(
-                re.search(rf"\\bfy\\s?(?:20)?{year}\\b", clause)
-                or re.search(rf"\\bfiscal(?: year)?\\s+{full_year}\\b", clause)
+                re.search(rf"\bfy\s?(?:20)?{year}\b", clause)
+                or re.search(rf"\bfiscal(?: year)?\s+{full_year}\b", clause)
                 or full_year in context_years
                 for clause, context_years in fiscal_context_clauses
             ):
