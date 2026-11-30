@@ -242,14 +242,51 @@ class ResearchService:
 
     @staticmethod
     def _is_stale_publication(source: ResearchSource) -> bool:
-        """Reject dated background articles older than the previous calendar year."""
+        """Reject undated or older-than-365-day financial evidence."""
         if not source.published_at:
+            return True
+
+        raw_date = source.published_at.strip()
+        parsed_date = None
+        for date_format in (
+            "%b %d, %Y", "%B %d, %Y", "%b %Y", "%B %Y",
+            "%Y-%m-%d", "%d %b %Y", "%d %B %Y",
+        ):
+            try:
+                parsed_date = datetime.strptime(raw_date, date_format).replace(
+                    tzinfo=timezone.utc
+                )
+                break
+            except ValueError:
+                continue
+
+        if parsed_date is not None:
+            age_days = (datetime.now(timezone.utc) - parsed_date).days
+            return age_days > 365
+
+        # Relative dates such as "2 days ago" are current search-provider
+        # metadata; unrecognized absolute dates are not safe to treat as recent.
+        if re.search(r"\b(?:\d+\s+)?(?:hours?|days?|weeks?|months?)\s+ago\b", raw_date, re.I):
             return False
-        years = [
-            int(year)
-            for year in re.findall(r"\b(?:19|20)\d{2}\b", source.published_at)
-        ]
-        return bool(years) and max(years) < datetime.now(timezone.utc).year - 1
+        return True
+
+    @staticmethod
+    def _claim_status_matches_source(statement: str, source: ResearchSource) -> bool:
+        """Prevent future announcements from being rewritten as completed events."""
+        claim = ResearchService._normalize_statement(statement).lower()
+        evidence = ResearchService._normalize_statement(source.snippet).lower()
+        future_patterns = (
+            r"\bwill\b", r"\bplans? to\b", r"\bexpected to\b",
+            r"\bset to\b", r"\bintends? to\b", r"\baims? to\b",
+        )
+        completion_patterns = (
+            r"\bbecame\b", r"\bhas become\b", r"\bdeployed\b",
+            r"\blaunched\b", r"\bcompleted\b", r"\bintroduced\b",
+            r"\bexpanded\b", r"\bentered\b",
+        )
+        source_is_future = any(re.search(pattern, evidence) for pattern in future_patterns)
+        claim_is_completed = any(re.search(pattern, claim) for pattern in completion_patterns)
+        return not (source_is_future and claim_is_completed)
 
     @staticmethod
     def _is_valuation_commentary(statement: str, source: ResearchSource) -> bool:
@@ -307,8 +344,15 @@ class ResearchService:
                     ):
                         continue
                     if (
-                        section_name in {"financial_news_triggers", "strategic_shifts"}
+                        section_name == "financial_news_triggers"
                         and ResearchService._is_stale_publication(source)
+                    ):
+                        continue
+                    if (
+                        section_name == "strategic_shifts"
+                        and not ResearchService._claim_status_matches_source(
+                            claim.statement, source
+                        )
                     ):
                         continue
                     if (
@@ -400,7 +444,11 @@ class ResearchService:
             claims = getattr(synthesis, field_name)
             if claims:
                 body = "\n".join(
-                    "- " + ResearchService._normalize_statement(claim.statement) + " " +
+                    "- " + re.sub(
+                        r"\s*[\[(]S\d+[\])]",
+                        "",
+                        ResearchService._normalize_statement(claim.statement),
+                    ).rstrip() + " " +
                     "".join(f"[{source_id}]" for source_id in claim.source_ids)
                     for claim in claims
                 )
