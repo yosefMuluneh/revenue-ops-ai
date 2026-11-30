@@ -218,11 +218,30 @@ class ResearchService:
                 if not any(re.search(pattern, clause) for clause in metric_clauses):
                     return False
 
+        # A snippet may state the fiscal-year boundary in one sentence and
+        # the annual-report metric in the next. Carry only an explicit fiscal-year
+        # context forward within this snippet; never use the search-result title.
+        fiscal_context_clauses = []
+        active_fiscal_years = set()
+        for clause in clauses:
+            explicit_years = set(
+                re.findall(r"\\bfiscal(?: year)?\\s+(20\\d{2})\\b", clause)
+            )
+            explicit_years.update(
+                f"20{year}" for year in re.findall(r"\\bfy\\s?(20)?(\\d{2})\\b", clause)
+            )
+            if explicit_years:
+                active_fiscal_years = explicit_years
+            if metric_terms & set(re.findall(r"[a-z]+", clause)):
+                fiscal_context_clauses.append((clause, set(active_fiscal_years)))
+
         for year in claimed_fiscal_years:
+            full_year = f"20{year}"
             if not any(
-                re.search(rf"\bfy\s?(?:20)?{year}\b", clause)
-                or re.search(rf"\bfiscal year\s+20{year}\b", clause)
-                for clause in metric_clauses
+                re.search(rf"\\bfy\\s?(?:20)?{year}\\b", clause)
+                or re.search(rf"\\bfiscal(?: year)?\\s+{full_year}\\b", clause)
+                or full_year in context_years
+                for clause, context_years in fiscal_context_clauses
             ):
                 return False
 
@@ -706,7 +725,12 @@ STRICT EVIDENCE RULES:
 7. Strategic shifts must be recent, material company developments.
    Prioritize externally verifiable partnerships, product launches, deployments,
    infrastructure investments, major agreements, and geographic or market
-   expansion. Exclude generic thought leadership, internal productivity/process
+   expansion. Inspect every strategy record before deciding the section is empty.
+   When a recent snippet explicitly reports a material partnership, investment,
+   deployment, launch, or expansion, include a concise claim preserving its
+   amount, duration, parties, and event status when those details are present.
+   Do not omit a directly stated material development merely because it is
+   described in a secondary source. Exclude generic thought leadership, internal productivity/process
    commentary, and internal frameworks that do not describe a material external
    development. Exclude acquisition-history lists and completed deals announced
    before the previous calendar year; do not present historical events as current
