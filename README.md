@@ -92,7 +92,7 @@ docker compose exec backend uv run alembic upgrade head
 The baseline test suite uses Python's standard-library `unittest` runner:
 
 ```powershell
-uv run python -m unittest discover -s tests -v
+uv run python -m unittest discover -s tests -t . -v
 ```
 
 Tests use placeholder environment values and do not require live Groq, Serper, or PostgreSQL services.
