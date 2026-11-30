@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
+from types import SimpleNamespace
 
 from app.schemas.research import (
     ResearchClaim,
@@ -868,3 +869,54 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
         filtered = ResearchService._filter_synthesis(synthesis, [source])
 
         self.assertEqual(len(filtered.strategic_shifts), 1)
+
+    async def test_focused_strategy_fallback_recovers_material_partnership(self):
+        source = make_evidence_source(
+            "S06",
+            "strategy",
+            "EY and Microsoft expanded their partnership, pledging more than "
+            "$1 billion over five years to help organizations scale AI.",
+        )
+        service = ResearchService()
+        response = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=(
+                            '{"strategic_shifts": ['
+                            '{"statement": "EY and Microsoft expanded their partnership, '
+                            'pledging more than $1 billion over five years to help '
+                            'organizations scale AI.", "source_ids": ["S06"]}]}'
+                        )
+                    )
+                )
+            ]
+        )
+        service.client.chat.completions.create = AsyncMock(return_value=response)
+
+        claims = await service._synthesize_strategic_fallback(
+            "Microsoft",
+            "Technology",
+            [source],
+        )
+
+        self.assertEqual(len(claims), 1)
+        self.assertEqual(claims[0].source_ids, ["S06"])
+        call_prompt = service.client.chat.completions.create.await_args.kwargs[
+            "messages"
+        ][0]["content"]
+        self.assertIn("Review EVERY supplied strategy source", call_prompt)
+        self.assertIn("more than $1 billion over five years", call_prompt)
+
+    async def test_focused_strategy_fallback_returns_empty_without_strategy_sources(self):
+        service = ResearchService()
+
+        claims = await service._synthesize_strategic_fallback(
+            "Microsoft",
+            "Technology",
+            [make_source()],
+        )
+
+        self.assertEqual(claims, [])
+        service.client.chat.completions.create.assert_not_awaited()
+
