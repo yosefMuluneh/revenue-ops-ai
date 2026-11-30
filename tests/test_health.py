@@ -13,15 +13,20 @@ class FakeConnection:
         return None
 
 
-@asynccontextmanager
-async def connected_database():
-    yield FakeConnection()
+class FakeEngine:
+    """Small async-engine substitute for isolated readiness endpoint tests."""
 
+    def __init__(self, connection_error=None):
+        self.connection_error = connection_error
 
-@asynccontextmanager
-async def unavailable_database():
-    raise SQLAlchemyError("database unavailable")
-    yield  # pragma: no cover
+    @asynccontextmanager
+    async def connect(self):
+        if self.connection_error:
+            raise self.connection_error
+        yield FakeConnection()
+
+    async def dispose(self):
+        return None
 
 
 class HealthEndpointTests(TestCase):
@@ -33,7 +38,9 @@ class HealthEndpointTests(TestCase):
         self.assertEqual(response.json(), {"status": "ok"})
 
     def test_readiness_returns_ready_when_database_query_succeeds(self):
-        with patch("app.main.engine.connect", connected_database):
+        fake_engine = FakeEngine()
+
+        with patch("app.main.engine", fake_engine):
             with TestClient(app) as client:
                 response = client.get("/health/ready")
 
@@ -44,7 +51,11 @@ class HealthEndpointTests(TestCase):
         )
 
     def test_readiness_returns_503_when_database_is_unavailable(self):
-        with patch("app.main.engine.connect", unavailable_database):
+        fake_engine = FakeEngine(
+            connection_error=SQLAlchemyError("database unavailable")
+        )
+
+        with patch("app.main.engine", fake_engine):
             with TestClient(app) as client:
                 response = client.get("/health/ready")
 
