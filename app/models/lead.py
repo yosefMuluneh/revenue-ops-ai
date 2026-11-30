@@ -1,8 +1,12 @@
 # app/models/lead.py
 from datetime import datetime
-from sqlalchemy import String, DateTime, Text
+from typing import Any
+
+from sqlalchemy import DateTime, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
+
 from app.core.db import Base
+
 
 class Lead(Base):
     __tablename__ = "leads"
@@ -11,12 +15,13 @@ class Lead(Base):
     company: Mapped[str] = mapped_column(String(255), index=True)
     industry: Mapped[str] = mapped_column(String(100))
     research_summary: Mapped[str] = mapped_column(Text, nullable=True)
-    
-    # Consistent 2.0 Style for structured email data
+    research_sources: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSON,
+        nullable=True,
+    )
+
     email_subject: Mapped[str] = mapped_column(String(255), nullable=True)
     email_body: Mapped[str] = mapped_column(Text, nullable=True)
-    
-    # Keeping this for backward compatibility or removing if you prefer
-    email_draft: Mapped[str] = mapped_column(Text, nullable=True) 
-    
+    email_draft: Mapped[str] = mapped_column(Text, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
