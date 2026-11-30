@@ -9,6 +9,7 @@ class ResearchSource(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    source_id: Optional[str] = None
     category: str
     title: str
     url: str
