@@ -152,27 +152,50 @@ class ResearchService:
         statement: str,
         source: ResearchSource,
     ) -> bool:
-        """Require the metric's own snippet clause to establish its claimed period."""
+        """Require an explicit, source-grounded reporting period for financial metrics."""
         claim = ResearchService._normalize_statement(statement).lower()
         snippet = ResearchService._normalize_statement(source.snippet).lower()
 
         quarter_patterns = {
-            1: r"\b(?:q1|first[- ]quarter)\b",
-            2: r"\b(?:q2|second[- ]quarter)\b",
-            3: r"\b(?:q3|third[- ]quarter)\b",
-            4: r"\b(?:q4|fourth[- ]quarter)\b",
+            1: r"\\b(?:q1|first[- ]quarter)\\b",
+            2: r"\\b(?:q2|second[- ]quarter)\\b",
+            3: r"\\b(?:q3|third[- ]quarter)\\b",
+            4: r"\\b(?:q4|fourth[- ]quarter)\\b",
         }
         claimed_quarters = [
             quarter
             for quarter, pattern in quarter_patterns.items()
             if re.search(pattern, claim)
         ]
+        claimed_fiscal_years = set(
+            re.findall(r"\\bfy\\s?(?:20)?(\\d{2})\\b", claim)
+        )
+        claimed_named_fiscal_years = set(
+            re.findall(r"\\bfiscal year\\s+(20\\d{2})\\b", claim)
+        )
+        claimed_calendar_years = set(
+            re.findall(r"\\bcalendar year\\s+(20\\d{2})\\b", claim)
+        )
+        annual_claim = any(
+            phrase in claim for phrase in ("annual", "full-year", "full year", "year ended")
+        )
+
+        # "Latest quarter", "the quarter", and "year over year" are not
+        # reporting periods. Do not convert a publication date into a period.
+        if not (
+            claimed_quarters
+            or claimed_fiscal_years
+            or claimed_named_fiscal_years
+            or claimed_calendar_years
+            or annual_claim
+        ):
+            return False
 
         # A release heading such as "FY26 Q4" must not lend its period to a
         # separate annual metric bullet in the same search-result snippet.
         clauses = [
             clause.strip()
-            for clause in re.split(r"[·•;]|(?<=[.!?])\s+", snippet)
+            for clause in re.split(r"[·•;]|(?<=[.!?])\\s+", snippet)
             if clause.strip()
         ]
         metric_terms = {
@@ -187,7 +210,7 @@ class ResearchService:
             if metric_terms & set(re.findall(r"[a-z]+", clause))
         ]
         if not metric_clauses:
-            return not claimed_quarters
+            return False
 
         if claimed_quarters:
             for quarter in claimed_quarters:
@@ -195,18 +218,26 @@ class ResearchService:
                 if not any(re.search(pattern, clause) for clause in metric_clauses):
                     return False
 
-        # A fiscal year must be stated alongside the metric, not inferred from
-        # a search-result title or publication date.
-        claimed_fiscal_years = set(re.findall(r"\bfy\s?(?:20)?(\d{2})\b", claim))
-        if claimed_fiscal_years and not any(
-            any(re.search(rf"\bfy\s?(?:20)?{year}\b", clause) for year in claimed_fiscal_years)
-            for clause in metric_clauses
-        ):
-            return False
+        for year in claimed_fiscal_years:
+            if not any(
+                re.search(rf"\\bfy\\s?(?:20)?{year}\\b", clause)
+                or re.search(rf"\\bfiscal year\\s+20{year}\\b", clause)
+                for clause in metric_clauses
+            ):
+                return False
 
-        if "annual" in claim or "full-year" in claim or "full year" in claim:
+        for year in claimed_named_fiscal_years:
+            if not any(re.search(rf"\\bfiscal year\\s+{year}\\b", clause) for clause in metric_clauses):
+                return False
+
+        for year in claimed_calendar_years:
+            if not any(re.search(rf"\\bcalendar year\\s+{year}\\b", clause) for clause in metric_clauses):
+                return False
+
+        if annual_claim:
             annual_patterns = (
-                r"\bannual\b", r"\bfull[- ]year\b", r"\bfor the year\b"
+                r"\\bannual\\b", r"\\bfull[- ]year\\b",
+                r"\\bfor the year\\b", r"\\byear ended\\b",
             )
             if not any(
                 any(re.search(pattern, clause) for pattern in annual_patterns)
@@ -299,6 +330,43 @@ class ResearchService:
         return True
 
     @staticmethod
+    def _is_material_strategic_signal(
+        statement: str,
+        source: ResearchSource,
+    ) -> bool:
+        """Prefer concrete external developments over generic internal commentary."""
+        text = ResearchService._normalize_statement(
+            f"{statement} {source.snippet}"
+        ).lower()
+
+        internal_commentary = (
+            "microsoft digital",
+            "it organization",
+            "framework to measure",
+            "measure the business value",
+            "internal framework",
+            "inside track",
+            "our employees",
+            "employee productivity",
+        )
+        if any(phrase in text for phrase in internal_commentary):
+            return False
+
+        material_signal_patterns = (
+            r"\\bpartnership\\b", r"\\bpartners? with\\b",
+            r"\\bcollaborat(?:e|es|ed|ion)\\b",
+            r"\\blaunch(?:es|ed|ing)?\\b", r"\\bintroduc(?:e|es|ed|ing)\\b",
+            r"\\breleas(?:e|es|ed|ing)\\b", r"\\bproduct\\b",
+            r"\\binvest(?:s|ed|ing|ment|ments)?\\b",
+            r"\\bdatacent(?:er|re)s?\\b", r"\\bdata centers?\\b",
+            r"\\binfrastructure\\b", r"\\bexpand(?:s|ed|ing)?\\b",
+            r"\\bdeploy(?:s|ed|ment|ing)?\\b", r"\\bagreement\\b",
+            r"\\bavailable\\b", r"\\bavailability\\b",
+            r"\\bcommit(?:s|ted|ment|ments)?\\b",
+        )
+        return any(re.search(pattern, text) for pattern in material_signal_patterns)
+
+    @staticmethod
     def _is_current_official_leadership_source(source: ResearchSource) -> bool:
         """Recognize Microsoft's live leadership directory as current role evidence."""
         from urllib.parse import urlsplit
@@ -383,6 +451,13 @@ class ResearchService:
                     if (
                         section_name == "strategic_shifts"
                         and not ResearchService._claim_status_matches_source(
+                            claim.statement, source
+                        )
+                    ):
+                        continue
+                    if (
+                        section_name == "strategic_shifts"
+                        and not ResearchService._is_material_strategic_signal(
                             claim.statement, source
                         )
                     ):
@@ -617,19 +692,27 @@ STRICT EVIDENCE RULES:
    current status, or future outcomes.
 5. Preserve dates, currency, units, and reporting periods exactly. Distinguish
    fiscal/calendar years, quarters, forecasts, estimates, and actual results.
-   A search-result title may identify an FY/Q4 earnings release while its snippet
-   reports full-year figures. Attribute a metric to a quarter only if the snippet
-   itself explicitly connects that metric to that quarter; never infer metric
-   scope from the title or release label alone.
+   Every financial performance metric MUST name an explicit quarter or year
+   (for example, Q1 FY2027, fiscal year 2026, or calendar year 2026), and that
+   exact period must appear in the same snippet clause as the metric. Reject
+   vague phrases such as "latest quarter", "the quarter", or "year over year"
+   when the reporting period is not identified. A search-result title may
+   identify an FY/Q4 earnings release while its snippet reports full-year
+   figures. Never infer metric scope from a title, publication date, or release
+   label alone.
 6. Financial triggers must be recent company performance, material news, or
    operating developments. Exclude share-price multiples and generic valuation
    commentary unless directly material to a recent company event.
-7. Strategic shifts must be recent announcements or changes in direction.
-   Exclude acquisition-history lists and completed deals announced before
-   the previous calendar year; do not present historical events as current strategy.
-   Preserve the source's exact event status and tense: "will deploy" is not
-   "deployed", "plans to" is not "launched", and an announced intention is not
-   a completed outcome.
+7. Strategic shifts must be recent, material company developments.
+   Prioritize externally verifiable partnerships, product launches, deployments,
+   infrastructure investments, major agreements, and geographic or market
+   expansion. Exclude generic thought leadership, internal productivity/process
+   commentary, and internal frameworks that do not describe a material external
+   development. Exclude acquisition-history lists and completed deals announced
+   before the previous calendar year; do not present historical events as current
+   strategy. Preserve the source's exact event status and tense: "will deploy"
+   is not "deployed", "plans to" is not "launched", and an announced intention
+   is not a completed outcome.
 8. Financial claims must come from a dated source published within the last
    365 days. Do not use undated financial snippets. If a source does not state
    the reporting period for a metric, omit the metric rather than guessing.
