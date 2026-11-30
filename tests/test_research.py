@@ -131,6 +131,35 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
             )
         )
 
+    def test_filter_rejects_quarter_attribution_found_only_in_source_title(self):
+        source = ResearchSource(
+            source_id="S03",
+            category="financials",
+            title="FY26 Q4 - Press Releases - Investor Relations",
+            url="https://example.com/fy26-q4",
+            snippet=(
+                "Revenue was $331.8 billion and increased 18% "
+                "(up 16% in constant currency)."
+            ),
+            published_at=None,
+            retrieved_at=datetime.now(timezone.utc),
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement=(
+                        "Microsoft's FY26 Q4 revenue was $331.8 billion, "
+                        "an 18% increase."
+                    ),
+                    source_ids=["S03"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.financial_news_triggers, [])
+
     def test_filter_removes_historical_acquisitions_from_strategic_shifts(self):
         source = make_evidence_source(
             "S08",
