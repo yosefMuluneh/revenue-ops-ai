@@ -791,6 +791,27 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
             [],
         )
 
+    def test_filter_accepts_fiscal_year_context_from_preceding_snippet_sentence(self):
+        source = make_evidence_source(
+            "S25",
+            "financials",
+            "Microsoft's fiscal 2026 ended on June 30, 2026. "
+            "Its annual report puts revenue at $331.8 billion, up 18%, "
+            "and operating income at $155.2 billion.",
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft's FY2026 revenue was $331.8 billion, up 18%.",
+                    source_ids=["S25"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(len(filtered.financial_news_triggers), 1)
+
     def test_filter_accepts_explicit_fiscal_year_written_out_in_source(self):
         source = make_evidence_source(
             "S22",
