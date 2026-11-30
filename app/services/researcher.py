@@ -146,6 +146,37 @@ class ResearchService:
         return overlap >= minimum_overlap and overlap / len(claim_terms) >= 0.35
 
     @staticmethod
+    def _claim_reporting_period_is_supported(
+        statement: str,
+        source: ResearchSource,
+    ) -> bool:
+        """Do not assign a quarter to a metric unless the snippet states that quarter."""
+        claim = statement.lower()
+        snippet = ResearchService._normalize_statement(source.snippet).lower()
+
+        quarter_patterns = {
+            1: r"\\b(?:q1|first[- ]quarter)\\b",
+            2: r"\\b(?:q2|second[- ]quarter)\\b",
+            3: r"\\b(?:q3|third[- ]quarter)\\b",
+            4: r"\\b(?:q4|fourth[- ]quarter)\\b",
+        }
+        claimed_quarters = [
+            quarter
+            for quarter, pattern in quarter_patterns.items()
+            if re.search(pattern, claim)
+        ]
+        if not claimed_quarters:
+            return True
+
+        # Search-result titles often identify an earnings release (for example,
+        # "FY26 Q4") while its snippet may quote full-year metrics. Only the
+        # snippet can establish the period associated with the reported metric.
+        return all(
+            re.search(quarter_patterns[quarter], snippet)
+            for quarter in claimed_quarters
+        )
+
+    @staticmethod
     def _is_stale_acquisition_claim(
         statement: str,
         source: ResearchSource,
@@ -224,6 +255,13 @@ class ResearchService:
                     if allowed_categories and source.category not in allowed_categories:
                         continue
                     if not ResearchService._claim_source_supports(claim.statement, source):
+                        continue
+                    if (
+                        section_name == "financial_news_triggers"
+                        and not ResearchService._claim_reporting_period_is_supported(
+                            claim.statement, source
+                        )
+                    ):
                         continue
                     if (
                         section_name == "financial_news_triggers"
