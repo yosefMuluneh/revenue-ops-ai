@@ -434,8 +434,8 @@ STRICT EVIDENCE RULES:
    operating developments. Exclude share-price multiples and generic valuation
    commentary unless directly material to a recent company event.
 7. Strategic shifts must be recent announcements or changes in direction.
-   Exclude acquisition-history lists and completed deals announced more than
-   two calendar years ago; do not present historical events as current strategy.
+   Exclude acquisition-history lists and completed deals announced before
+   the previous calendar year; do not present historical events as current strategy.
 8. Personalization hooks are limited to current named executives and their roles,
    or recent company-specific initiatives directly useful in a business discussion.
    Exclude generic leadership rosters, unrelated incidents, and unsupported
