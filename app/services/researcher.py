@@ -157,10 +157,10 @@ class ResearchService:
         snippet = ResearchService._normalize_statement(source.snippet).lower()
 
         quarter_patterns = {
-            1: r"\\b(?:q1|first[- ]quarter)\\b",
-            2: r"\\b(?:q2|second[- ]quarter)\\b",
-            3: r"\\b(?:q3|third[- ]quarter)\\b",
-            4: r"\\b(?:q4|fourth[- ]quarter)\\b",
+            1: r"\b(?:q1|first[- ]quarter)\b",
+            2: r"\b(?:q2|second[- ]quarter)\b",
+            3: r"\b(?:q3|third[- ]quarter)\b",
+            4: r"\b(?:q4|fourth[- ]quarter)\b",
         }
         claimed_quarters = [
             quarter
@@ -168,13 +168,13 @@ class ResearchService:
             if re.search(pattern, claim)
         ]
         claimed_fiscal_years = set(
-            re.findall(r"\\bfy\\s?(?:20)?(\\d{2})\\b", claim)
+            re.findall(r"\bfy\s?(?:20)?(\d{2})\b", claim)
         )
         claimed_named_fiscal_years = set(
-            re.findall(r"\\bfiscal year\\s+(20\\d{2})\\b", claim)
+            re.findall(r"\bfiscal year\s+(20\d{2})\b", claim)
         )
         claimed_calendar_years = set(
-            re.findall(r"\\bcalendar year\\s+(20\\d{2})\\b", claim)
+            re.findall(r"\bcalendar year\s+(20\d{2})\b", claim)
         )
         annual_claim = any(
             phrase in claim for phrase in ("annual", "full-year", "full year", "year ended")
@@ -195,7 +195,7 @@ class ResearchService:
         # separate annual metric bullet in the same search-result snippet.
         clauses = [
             clause.strip()
-            for clause in re.split(r"[·•;]|(?<=[.!?])\\s+", snippet)
+            for clause in re.split(r"[·•;]|(?<=[.!?])\s+", snippet)
             if clause.strip()
         ]
         metric_terms = {
@@ -220,24 +220,24 @@ class ResearchService:
 
         for year in claimed_fiscal_years:
             if not any(
-                re.search(rf"\\bfy\\s?(?:20)?{year}\\b", clause)
-                or re.search(rf"\\bfiscal year\\s+20{year}\\b", clause)
+                re.search(rf"\bfy\s?(?:20)?{year}\b", clause)
+                or re.search(rf"\bfiscal year\s+20{year}\b", clause)
                 for clause in metric_clauses
             ):
                 return False
 
         for year in claimed_named_fiscal_years:
-            if not any(re.search(rf"\\bfiscal year\\s+{year}\\b", clause) for clause in metric_clauses):
+            if not any(re.search(rf"\bfiscal year\s+{year}\b", clause) for clause in metric_clauses):
                 return False
 
         for year in claimed_calendar_years:
-            if not any(re.search(rf"\\bcalendar year\\s+{year}\\b", clause) for clause in metric_clauses):
+            if not any(re.search(rf"\bcalendar year\s+{year}\b", clause) for clause in metric_clauses):
                 return False
 
         if annual_claim:
             annual_patterns = (
-                r"\\bannual\\b", r"\\bfull[- ]year\\b",
-                r"\\bfor the year\\b", r"\\byear ended\\b",
+                r"\bannual\b", r"\bfull[- ]year\b",
+                r"\bfor the year\b", r"\byear ended\b",
             )
             if not any(
                 any(re.search(pattern, clause) for pattern in annual_patterns)
@@ -353,16 +353,16 @@ class ResearchService:
             return False
 
         material_signal_patterns = (
-            r"\\bpartnership\\b", r"\\bpartners? with\\b",
-            r"\\bcollaborat(?:e|es|ed|ion)\\b",
-            r"\\blaunch(?:es|ed|ing)?\\b", r"\\bintroduc(?:e|es|ed|ing)\\b",
-            r"\\breleas(?:e|es|ed|ing)\\b", r"\\bproduct\\b",
-            r"\\binvest(?:s|ed|ing|ment|ments)?\\b",
-            r"\\bdatacent(?:er|re)s?\\b", r"\\bdata centers?\\b",
-            r"\\binfrastructure\\b", r"\\bexpand(?:s|ed|ing)?\\b",
-            r"\\bdeploy(?:s|ed|ment|ing)?\\b", r"\\bagreement\\b",
-            r"\\bavailable\\b", r"\\bavailability\\b",
-            r"\\bcommit(?:s|ted|ment|ments)?\\b",
+            r"\bpartnership\b", r"\bpartners? with\b",
+            r"\bcollaborat(?:e|es|ed|ion)\b",
+            r"\blaunch(?:es|ed|ing)?\b", r"\bintroduc(?:e|es|ed|ing)\b",
+            r"\breleas(?:e|es|ed|ing)\b", r"\bproduct\b",
+            r"\binvest(?:s|ed|ing|ment|ments)?\b",
+            r"\bdatacent(?:er|re)s?\b", r"\bdata centers?\b",
+            r"\binfrastructure\b", r"\bexpand(?:s|ed|ing)?\b",
+            r"\bdeploy(?:s|ed|ment|ing)?\b", r"\bagreement\b",
+            r"\bavailable\b", r"\bavailability\b",
+            r"\bcommit(?:s|ted|ment|ments)?\b",
         )
         return any(re.search(pattern, text) for pattern in material_signal_patterns)
 
