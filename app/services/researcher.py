@@ -245,7 +245,8 @@ class ResearchService:
                         and not (
                             set(re.findall(r"[a-z]+", claim.statement.lower()))
                             & LEADERSHIP_TERMS
-                        ):
+                        )
+                    ):
                         continue
                     supporting_sources.append(source_id)
 
