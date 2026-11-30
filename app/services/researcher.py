@@ -73,10 +73,12 @@ class ResearchService:
             sources.append(
                 ResearchSource(
                     category=category,
-                    title=title,
+                    title=ResearchService._normalize_statement(title),
                     url=url,
-                    snippet=snippet,
-                    published_at=result.get("date") or result.get("datePublished"),
+                    snippet=ResearchService._normalize_statement(snippet),
+                    published_at=ResearchService._normalize_statement(
+                        result.get("date") or result.get("datePublished") or ""
+                    ) or None,
                     retrieved_at=retrieved_at,
                 )
             )
@@ -272,7 +274,7 @@ class ResearchService:
 
     @staticmethod
     def _claim_status_matches_source(statement: str, source: ResearchSource) -> bool:
-        """Prevent future announcements from being rewritten as completed events."""
+        """Preserve future commitments and do not invent signed agreements."""
         claim = ResearchService._normalize_statement(statement).lower()
         evidence = ResearchService._normalize_statement(source.snippet).lower()
         future_patterns = (
@@ -282,11 +284,30 @@ class ResearchService:
         completion_patterns = (
             r"\bbecame\b", r"\bhas become\b", r"\bdeployed\b",
             r"\blaunched\b", r"\bcompleted\b", r"\bintroduced\b",
-            r"\bexpanded\b", r"\bentered\b",
+            r"\bexpanded\b", r"\bentered\b", r"\bsigned\b",
+            r"\bagreed\b", r"\bsecured\b",
         )
         source_is_future = any(re.search(pattern, evidence) for pattern in future_patterns)
         claim_is_completed = any(re.search(pattern, claim) for pattern in completion_patterns)
-        return not (source_is_future and claim_is_completed)
+        if source_is_future and claim_is_completed:
+            return False
+        # A future commitment must remain future/intent language in the report.
+        if source_is_future and not any(
+            re.search(pattern, claim) for pattern in future_patterns
+        ):
+            return False
+        return True
+
+    @staticmethod
+    def _is_current_official_leadership_source(source: ResearchSource) -> bool:
+        """Recognize Microsoft's live leadership directory as current role evidence."""
+        from urllib.parse import urlsplit
+
+        hostname = (urlsplit(source.url).hostname or "").lower()
+        official_domain = hostname == "microsoft.com" or hostname.endswith(".microsoft.com")
+        title = ResearchService._normalize_statement(source.title).lower()
+        leadership_page = any(term in title for term in ("leadership", "executive officers"))
+        return official_domain and leadership_page
 
     @staticmethod
     def _is_valuation_commentary(statement: str, source: ResearchSource) -> bool:
@@ -360,14 +381,17 @@ class ResearchService:
                         and ResearchService._is_stale_acquisition_claim(claim.statement, source)
                     ):
                         continue
-                    if (
-                        section_name == "personalization_hooks"
-                        and not (
+                    if section_name == "personalization_hooks":
+                        if not (
                             set(re.findall(r"[a-z]+", claim.statement.lower()))
                             & LEADERSHIP_TERMS
-                        )
-                    ):
-                        continue
+                        ):
+                            continue
+                        if (
+                            not source.published_at
+                            and not ResearchService._is_current_official_leadership_source(source)
+                        ):
+                            continue
                     supporting_sources.append(source_id)
 
                 normalized_statement = ResearchService._normalize_statement(
