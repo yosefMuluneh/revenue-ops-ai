@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import re
 from datetime import datetime, timezone
 
 import httpx
@@ -24,6 +25,22 @@ SECTION_TITLES = (
     ("personalization_hooks", "Personalization Hooks"),
     ("concise_summary", "Concise Summary"),
 )
+
+SECTION_SOURCE_CATEGORIES = {
+    "financial_news_triggers": {"financials"},
+    "strategic_shifts": {"strategy"},
+    "personalization_hooks": {"leadership"},
+}
+LEADERSHIP_TERMS = {
+    "ceo", "chief", "executive", "chairman", "chairwoman", "chair",
+    "president", "cfo", "cto", "coo", "founder", "vice", "officer",
+}
+CLAIM_STOP_WORDS = {
+    "a", "an", "and", "are", "as", "at", "by", "for", "from", "in",
+    "is", "it", "its", "of", "on", "or", "the", "their", "to", "was",
+    "were", "with", "that", "this", "after", "before", "during", "than",
+    "has", "have", "had", "be", "been", "being", "would", "could",
+}
 
 
 class ResearchUnavailableError(Exception):
@@ -92,6 +109,121 @@ class ResearchService:
                         "A research claim contained duplicate source IDs."
                     )
         return synthesis
+
+    @staticmethod
+    def _claim_source_supports(
+        statement: str,
+        source: ResearchSource,
+    ) -> bool:
+        """Apply conservative lexical and numeric checks to each cited snippet."""
+        evidence = ResearchService._normalize_statement(source.snippet).lower()
+        claim = ResearchService._normalize_statement(statement).lower()
+
+        claim_numbers = {
+            number.replace(",", "").rstrip("%")
+            for number in re.findall(r"\\b\\d[\\d,]*(?:\\.\\d+)?%?\\b", claim)
+        }
+        evidence_numbers = {
+            number.replace(",", "").rstrip("%")
+            for number in re.findall(r"\\b\\d[\\d,]*(?:\\.\\d+)?%?\\b", evidence)
+        }
+        if not claim_numbers.issubset(evidence_numbers):
+            return False
+
+        claim_terms = {
+            term for term in re.findall(r"[a-z0-9]+", claim)
+            if len(term) > 2 and term not in CLAIM_STOP_WORDS
+        }
+        evidence_terms = {
+            term for term in re.findall(r"[a-z0-9]+", evidence)
+            if len(term) > 2 and term not in CLAIM_STOP_WORDS
+        }
+        if not claim_terms:
+            return False
+
+        overlap = len(claim_terms & evidence_terms)
+        minimum_overlap = 1 if len(claim_terms) == 1 else 2
+        return overlap >= minimum_overlap and overlap / len(claim_terms) >= 0.30
+
+    @staticmethod
+    def _is_stale_acquisition_claim(
+        statement: str,
+        source: ResearchSource,
+    ) -> bool:
+        """Keep old acquisition history out of the current strategic-shifts section."""
+        text = f"{statement} {source.snippet} {source.published_at or ''}".lower()
+        acquisition_terms = ("acquired", "acquisition", "acquire", "merger", "takeover")
+        if not any(term in text for term in acquisition_terms):
+            return False
+        years = [
+            int(year)
+            for year in re.findall(r"\\b(?:19|20)\\d{2}\\b", text)
+        ]
+        if not years:
+            return False
+        return max(years) < datetime.now(timezone.utc).year - 1
+
+    @staticmethod
+    def _filter_synthesis(
+        synthesis: ResearchSynthesis,
+        sources: list[ResearchSource],
+    ) -> ResearchSynthesis:
+        """Drop claims whose cited snippets fail conservative evidence checks."""
+        source_by_id = {
+            source.source_id: source
+            for source in sources
+            if source.source_id
+        }
+        filtered_sections = {}
+        removed_claims = 0
+
+        for section_name, _ in SECTION_TITLES:
+            accepted = []
+            seen_statements = set()
+            for claim in getattr(synthesis, section_name):
+                supporting_sources = []
+                for source_id in claim.source_ids:
+                    source = source_by_id.get(source_id)
+                    if source is None:
+                        continue
+                    allowed_categories = SECTION_SOURCE_CATEGORIES.get(section_name)
+                    if allowed_categories and source.category not in allowed_categories:
+                        continue
+                    if not ResearchService._claim_source_supports(claim.statement, source):
+                        continue
+                    if (
+                        section_name == "strategic_shifts"
+                        and ResearchService._is_stale_acquisition_claim(claim.statement, source)
+                    ):
+                        continue
+                    if (
+                        section_name == "personalization_hooks"
+                        and not (
+                            set(re.findall(r"[a-z]+", claim.statement.lower()))
+                            & LEADERSHIP_TERMS
+                        ):
+                        continue
+                    supporting_sources.append(source_id)
+
+                normalized_statement = ResearchService._normalize_statement(
+                    claim.statement
+                ).casefold()
+                if not supporting_sources or normalized_statement in seen_statements:
+                    removed_claims += 1
+                    continue
+
+                seen_statements.add(normalized_statement)
+                accepted.append(
+                    claim.model_copy(update={"source_ids": supporting_sources})
+                )
+            filtered_sections[section_name] = accepted
+
+        if removed_claims:
+            logger.info(
+                "Filtered %s research claims that did not meet evidence checks",
+                removed_claims,
+            )
+        return ResearchSynthesis.model_validate(filtered_sections)
 
     @staticmethod
     def _normalize_statement(value: str) -> str:
@@ -252,17 +384,23 @@ STRICT EVIDENCE RULES:
    A title alone is insufficient. Do not infer missing details.
 4. Do not combine unrelated snippets. Do not infer causation, intent, opportunity,
    current status, or future outcomes.
-5. Preserve dates and reporting periods exactly. Distinguish fiscal/calendar years,
-   quarters, forecasts, estimates, and actual reported results.
-6. Keep historical events in historical context. Do not describe old acquisitions
-   as current strategic shifts.
-7. Do not make comparative claims unless the supplied snippet explicitly supports
-   the comparison.
-8. Personalization hooks must be directly evidenced and useful as conversation
-   context. Do not turn facts into sales opportunities or recommendations.
-9. If evidence is insufficient for a section, return an empty array for it.
-10. The concise_summary must contain only a few of the strongest claims already
-    supported by their cited source records.
+5. Preserve dates, currency, units, and reporting periods exactly. Distinguish
+   fiscal/calendar years, quarters, forecasts, estimates, and actual results.
+6. Financial triggers must be recent company performance, material news, or
+   operating developments. Exclude share-price multiples and generic valuation
+   commentary unless directly material to a recent company event.
+7. Strategic shifts must be recent announcements or changes in direction.
+   Exclude acquisition-history lists and completed deals announced more than
+   two calendar years ago; do not present historical events as current strategy.
+8. Personalization hooks are limited to current named executives and their roles,
+   or recent company-specific initiatives directly useful in a business discussion.
+   Exclude generic leadership rosters, unrelated incidents, and unsupported
+   interpretations of outages or internal slogans.
+9. Do not make comparative claims unless the supplied snippet explicitly supports
+   the comparison and identifies the benchmark.
+10. If evidence is insufficient for a section, return an empty array for it.
+11. The concise_summary must contain only a few of the strongest, non-duplicative
+    claims already supported by their cited source records.
 
 OUTPUT CONTRACT:
 Return one valid JSON object and nothing else, with exactly these four array fields:
@@ -293,7 +431,8 @@ EVIDENCE RECORDS:
             if not content or not content.strip():
                 raise ResearchGenerationError("The language model returned an empty response.")
             synthesis = self._parse_synthesis(content, sources)
-            return self._render_synthesis(synthesis)
+            filtered_synthesis = self._filter_synthesis(synthesis, sources)
+            return self._render_synthesis(filtered_synthesis)
         except ResearchGenerationError:
             raise
         except Exception as exc:
