@@ -5,17 +5,25 @@ from datetime import datetime, timezone
 
 import httpx
 from openai import AsyncOpenAI
+from pydantic import ValidationError
 
 from app.core.config import settings
 from app.schemas.research import (
     CompanyResearchResult,
     ResearchQueryResult,
     ResearchSource,
+    ResearchSynthesis,
 )
 
 logger = logging.getLogger(__name__)
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+SECTION_TITLES = (
+    ("financial_news_triggers", "Financial & News Triggers"),
+    ("strategic_shifts", "Strategic Shifts"),
+    ("personalization_hooks", "Personalization Hooks"),
+    ("concise_summary", "Concise Summary"),
+)
 
 
 class ResearchUnavailableError(Exception):
@@ -23,7 +31,7 @@ class ResearchUnavailableError(Exception):
 
 
 class ResearchGenerationError(Exception):
-    """Raised when evidence exists but the LLM cannot synthesize it."""
+    """Raised when evidence exists but the LLM cannot synthesize it safely."""
 
 
 class ResearchService:
@@ -56,6 +64,51 @@ class ResearchService:
                 )
             )
         return sources
+
+    @staticmethod
+    def _parse_synthesis(content: str, sources: list[ResearchSource]) -> ResearchSynthesis:
+        """Parse structured model output and reject references to unknown sources."""
+        try:
+            synthesis = ResearchSynthesis.model_validate(json.loads(content))
+        except (json.JSONDecodeError, ValidationError, TypeError) as exc:
+            raise ResearchGenerationError(
+                "The language model returned invalid structured research."
+            ) from exc
+
+        valid_source_ids = {
+            source.source_id for source in sources if source.source_id
+        }
+        for section_name, _ in SECTION_TITLES:
+            for claim in getattr(synthesis, section_name):
+                if not claim.statement.strip():
+                    raise ResearchGenerationError("A research claim was empty.")
+                unknown_ids = set(claim.source_ids) - valid_source_ids
+                if unknown_ids:
+                    raise ResearchGenerationError(
+                        "The synthesis referenced source IDs that were not retrieved."
+                    )
+                if len(set(claim.source_ids)) != len(claim.source_ids):
+                    raise ResearchGenerationError(
+                        "A research claim contained duplicate source IDs."
+                    )
+        return synthesis
+
+    @staticmethod
+    def _render_synthesis(synthesis: ResearchSynthesis) -> str:
+        """Render stable Markdown and citation markers without model formatting."""
+        sections = []
+        for field_name, title in SECTION_TITLES:
+            claims = getattr(synthesis, field_name)
+            if claims:
+                body = "\n".join(
+                    "- " + claim.statement.strip() + " " +
+                    "".join(f"[{source_id}]" for source_id in claim.source_ids)
+                    for claim in claims
+                )
+            else:
+                body = "Insufficient evidence in the retrieved snippets."
+            sections.append(f"### {title}\n{body}")
+        return "\n\n".join(sections)
 
     async def _search_google(
         self,
@@ -138,63 +191,63 @@ class ResearchService:
         industry: str,
         sources: list[ResearchSource],
     ) -> str:
-        evidence = [
-            source.model_dump(mode="json")
-            for source in sources
-        ]
+        evidence = [source.model_dump(mode="json") for source in sources]
         prompt = f"""
-You are an evidence-led company research analyst. Your job is to summarize
-what the supplied records establish, not to write a persuasive company profile.
+You are an evidence-led company research analyst. Extract only concise factual
+claims that are directly supported by the supplied search-result snippets.
 
 Research target: {company_name}
 Industry: {industry}
 
-EVIDENCE RULES (mandatory):
-1. Use only the supplied evidence records. Do not use prior knowledge or fill gaps.
-2. Every factual statement about the company must end with one or more source IDs
-   in this exact format: [S01] or [S01][S03]. Use only IDs present in the records.
-3. Cite a source only when its supplied title and snippet directly support the
-   statement. A source title alone is not evidence for details absent from its snippet.
-4. Do not combine unrelated snippets to create a new claim. Do not infer current
-   status, causation, commercial opportunity, intent, or future outcomes.
-5. Distinguish historical events from current developments. Preserve the period
-   exactly as the source describes it (for example, fiscal year versus calendar year).
-   Do not present forecasts or estimates as reported actual results.
-6. If sources conflict, state that the evidence is conflicting and cite both.
-   If a section has insufficient evidence, say so plainly.
-7. Treat search snippets as limited evidence, not as full-article access. Do not
-   claim to have reviewed material beyond the supplied snippets.
-8. Exclude unsupported or speculative claims, even if they would make the report
-   more interesting or useful for sales outreach.
+STRICT EVIDENCE RULES:
+1. Use only the supplied records. Do not use prior knowledge or fill gaps.
+2. Every claim MUST include one or more exact source_ids copied from the records.
+3. A source supports a claim only when its snippet directly states the fact.
+   A title alone is insufficient. Do not infer missing details.
+4. Do not combine unrelated snippets. Do not infer causation, intent, opportunity,
+   current status, or future outcomes.
+5. Preserve dates and reporting periods exactly. Distinguish fiscal/calendar years,
+   quarters, forecasts, estimates, and actual reported results.
+6. Keep historical events in historical context. Do not describe old acquisitions
+   as current strategic shifts.
+7. Do not make comparative claims unless the supplied snippet explicitly supports
+   the comparison.
+8. Personalization hooks must be directly evidenced and useful as conversation
+   context. Do not turn facts into sales opportunities or recommendations.
+9. If evidence is insufficient for a section, return an empty array for it.
+10. The concise_summary must contain only a few of the strongest claims already
+    supported by their cited source records.
 
-OUTPUT RULES:
-- Use the four requested headings below, in this order.
-- Use concise paragraphs and simple Markdown. Avoid tables unless they materially
-  improve clarity.
-- Use ordinary ASCII punctuation. Do not emit HTML tags, fabricated citation
-  markers, decorative symbols, or a separate invented bibliography.
-- Do not include source URLs in the prose; the API returns source records separately.
-- Do not invent dates, financial figures, executive names, acquisitions, or events.
+OUTPUT CONTRACT:
+Return one valid JSON object and nothing else, with exactly these four array fields:
+{{
+  "financial_news_triggers": [
+    {{"statement": "A single factual claim.", "source_ids": ["S01"]}}
+  ],
+  "strategic_shifts": [],
+  "personalization_hooks": [],
+  "concise_summary": []
+}}
+Use the exact field names and structure. Each statement should be plain text,
+one claim only, with no Markdown bullets or citation markers. source_ids must
+be an array of exact IDs present in the records. Never invent an ID.
+Use plain ASCII punctuation in statements. Do not include URLs.
 
 EVIDENCE RECORDS:
 {json.dumps(evidence, ensure_ascii=True, indent=2)}
-
-Prepare these sections:
-### Financial & News Triggers
-### Strategic Shifts
-### Personalization Hooks
-### Concise Summary
 """
         try:
             response = await self.client.chat.completions.create(
                 model=settings.MODEL_NAME,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.1,
+                response_format={"type": "json_object"},
             )
-            summary = response.choices[0].message.content
-            if not summary or not summary.strip():
-                raise ResearchGenerationError("The language model returned an empty summary.")
-            return summary.strip()
+            content = response.choices[0].message.content
+            if not content or not content.strip():
+                raise ResearchGenerationError("The language model returned an empty response.")
+            synthesis = self._parse_synthesis(content, sources)
+            return self._render_synthesis(synthesis)
         except ResearchGenerationError:
             raise
         except Exception as exc:
@@ -234,7 +287,6 @@ Prepare these sections:
                 f"No web evidence was retrieved. Search errors: {errors}"
             )
 
-        # Stable IDs let the synthesis cite the exact source records returned by the API.
         for index, source in enumerate(sources, start=1):
             source.source_id = f"S{index:02d}"
 
