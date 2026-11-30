@@ -81,7 +81,7 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
         self.assertEqual(sources[0].title, "Five-year partnership")
         self.assertEqual(
             sources[0].snippet,
-            "The agreement includes a 24-hour support window - Details.",
+            "The agreement includes a 24-hour support window · Details.",
         )
         self.assertNotIn("â", sources[0].snippet)
         self.assertNotIn("Â", sources[0].snippet)
@@ -116,6 +116,11 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
             "Revenue was $10 billion; the 24-hour outage affected café operations.",
         )
         self.assertTrue(normalized.isprintable())
+
+    def test_statement_normalization_repairs_truncated_dash_mojibake(self):
+        normalized = ResearchService._normalize_statement("Fiveâyear agreement")
+
+        self.assertEqual(normalized, "Five-year agreement")
 
     def test_renderer_normalizes_model_text_before_returning_report(self):
         synthesis = ResearchSynthesis(
