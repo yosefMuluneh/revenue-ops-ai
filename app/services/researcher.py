@@ -151,17 +151,25 @@ class ResearchService:
         source: ResearchSource,
     ) -> bool:
         """Keep old acquisition history out of the current strategic-shifts section."""
-        text = f"{statement} {source.snippet} {source.published_at or ''}".lower()
+        text = f"{statement} {source.snippet}".lower()
         acquisition_terms = ("acquired", "acquisition", "acquire", "merger", "takeover")
         if not any(term in text for term in acquisition_terms):
             return False
-        years = [
+
+        # Prefer dates attached to the claim itself. A newly published article can
+        # still describe a deal that happened years earlier.
+        statement_years = [
             int(year)
-            for year in re.findall(r"\b(?:19|20)\d{2}\b", text)
+            for year in re.findall(r"\b(?:19|20)\d{2}\b", statement)
         ]
-        if not years:
+        snippet_years = [
+            int(year)
+            for year in re.findall(r"\b(?:19|20)\d{2}\b", source.snippet)
+        ]
+        event_years = statement_years or snippet_years
+        if not event_years:
             return False
-        return max(years) < datetime.now(timezone.utc).year - 1
+        return max(event_years) < datetime.now(timezone.utc).year - 1
 
     @staticmethod
     def _filter_synthesis(
