@@ -135,7 +135,7 @@ class ResearchService:
         text = "".join(
             char
             for char in text
-            if char in "\\n\\t" or unicodedata.category(char) not in {"Cc", "Cf"}
+            if char in "\n\t" or unicodedata.category(char) not in {"Cc", "Cf"}
         )
         return text.strip()
 
