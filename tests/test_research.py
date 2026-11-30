@@ -343,6 +343,95 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(filtered.financial_news_triggers, [])
 
+    def test_filter_rejects_share_price_and_all_time_high_commentary(self):
+        source = make_evidence_source(
+            "S02",
+            "financials",
+            "Microsoft's stock is close to its all-time high of $549.20, "
+            "driven by strong revenue growth from Azure and AI partnerships.",
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft's stock is close to its all-time high of $549.20.",
+                    source_ids=["S02"],
+                ),
+                ResearchClaim(
+                    statement="The stock rise is driven by strong revenue growth from Azure and AI partnerships.",
+                    source_ids=["S02"],
+                ),
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.financial_news_triggers, [])
+        self.assertEqual(filtered.concise_summary, [])
+
+    def test_concise_summary_is_derived_only_from_accepted_claims(self):
+        financial_source = make_evidence_source(
+            "S01",
+            "financials",
+            "Microsoft reported revenue of $92.28 billion in Q1 FY2027.",
+        )
+        leadership_source = ResearchSource(
+            source_id="S02",
+            category="leadership",
+            title="Leadership",
+            url="https://www.microsoft.com/en-us/about/leadership",
+            snippet="Satya Nadella. Chairman and Chief Executive Officer of Microsoft.",
+            published_at=None,
+            retrieved_at=datetime.now(timezone.utc),
+        )
+        rejected_source = make_evidence_source(
+            "S03",
+            "leadership",
+            "Microsoft declared a Code Red initiative after a 24-hour outage.",
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft reported revenue of $92.28 billion in Q1 FY2027.",
+                    source_ids=["S01"],
+                )
+            ],
+            personalization_hooks=[
+                ResearchClaim(
+                    statement="Satya Nadella is Chairman and Chief Executive Officer of Microsoft.",
+                    source_ids=["S02"],
+                ),
+                ResearchClaim(
+                    statement="Microsoft declared a Code Red initiative after a 24-hour outage.",
+                    source_ids=["S03"],
+                ),
+            ],
+            concise_summary=[
+                ResearchClaim(
+                    statement="Microsoft declared a Code Red initiative after a 24-hour outage.",
+                    source_ids=["S03"],
+                )
+            ],
+        )
+
+        filtered = ResearchService._filter_synthesis(
+            synthesis,
+            [financial_source, leadership_source, rejected_source],
+        )
+
+        summary_statements = [claim.statement for claim in filtered.concise_summary]
+        self.assertEqual(len(summary_statements), 2)
+        self.assertNotIn(
+            "Microsoft declared a Code Red initiative after a 24-hour outage.",
+            summary_statements,
+        )
+        self.assertEqual(
+            summary_statements,
+            [
+                "Microsoft reported revenue of $92.28 billion in Q1 FY2027.",
+                "Satya Nadella is Chairman and Chief Executive Officer of Microsoft.",
+            ],
+        )
+
     def test_filter_rejects_completed_wording_for_future_announcement(self):
         source = make_evidence_source(
             "S09",
