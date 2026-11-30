@@ -910,6 +910,7 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
 
     async def test_focused_strategy_fallback_returns_empty_without_strategy_sources(self):
         service = ResearchService()
+        service.client.chat.completions.create = AsyncMock()
 
         claims = await service._synthesize_strategic_fallback(
             "Microsoft",
