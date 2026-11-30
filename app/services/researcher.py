@@ -195,9 +195,9 @@ class ResearchService:
 
         # A fiscal year must be stated alongside the metric, not inferred from
         # a search-result title or publication date.
-        claimed_fiscal_years = set(re.findall(r"\bfy\s?20(\d{2})\b", claim))
+        claimed_fiscal_years = set(re.findall(r"\bfy\s?(?:20)?(\d{2})\b", claim))
         if claimed_fiscal_years and not any(
-            any(re.search(rf"\bfy\s?20{year}\b", clause) for year in claimed_fiscal_years)
+            any(re.search(rf"\bfy\s?(?:20)?{year}\b", clause) for year in claimed_fiscal_years)
             for clause in metric_clauses
         ):
             return False
