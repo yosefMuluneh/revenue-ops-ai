@@ -738,3 +738,112 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
             await service.perform_company_research("Example Co", "Software")
 
         service._synthesize.assert_not_awaited()
+
+
+    def test_filter_rejects_vague_latest_quarter_without_reporting_period(self):
+        source = make_evidence_source(
+            "S20",
+            "financials",
+            "The company's latest quarterly revenue rose 18.8% to $92.28 billion.",
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Revenue rose 18.8% to $92.28 billion in the latest quarter.",
+                    source_ids=["S20"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.financial_news_triggers, [])
+
+    def test_filter_requires_period_to_be_explicit_in_claim_and_metric_clause(self):
+        source = make_evidence_source(
+            "S21",
+            "financials",
+            "Microsoft reported revenue of $92.28 billion in Q1 FY2027.",
+        )
+        vague_claim = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft reported revenue of $92.28 billion.",
+                    source_ids=["S21"],
+                )
+            ]
+        )
+        mismatched_claim = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft reported revenue of $92.28 billion in Q2 FY2027.",
+                    source_ids=["S21"],
+                )
+            ]
+        )
+
+        self.assertEqual(
+            ResearchService._filter_synthesis(vague_claim, [source]).financial_news_triggers,
+            [],
+        )
+        self.assertEqual(
+            ResearchService._filter_synthesis(mismatched_claim, [source]).financial_news_triggers,
+            [],
+        )
+
+    def test_filter_accepts_explicit_fiscal_year_written_out_in_source(self):
+        source = make_evidence_source(
+            "S22",
+            "financials",
+            "Microsoft reported revenue of $92.28 billion in the first quarter of fiscal year 2027.",
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft reported revenue of $92.28 billion in Q1 FY2027.",
+                    source_ids=["S22"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(len(filtered.financial_news_triggers), 1)
+
+    def test_filter_rejects_generic_internal_ai_framework_as_strategic_shift(self):
+        source = make_evidence_source(
+            "S23",
+            "strategy",
+            "Microsoft Digital is using a practical framework to measure the business value of its AI investments in the company's IT organization.",
+        )
+        synthesis = ResearchSynthesis(
+            strategic_shifts=[
+                ResearchClaim(
+                    statement="Microsoft is using a practical framework to measure the business value of its AI investments in its IT organization.",
+                    source_ids=["S23"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.strategic_shifts, [])
+
+    def test_filter_keeps_external_infrastructure_investment_as_strategic_shift(self):
+        source = make_evidence_source(
+            "S24",
+            "strategy",
+            "Microsoft will upgrade its four datacenters near Zurich and Geneva with advanced AI infrastructure.",
+        )
+        synthesis = ResearchSynthesis(
+            strategic_shifts=[
+                ResearchClaim(
+                    statement="Microsoft will upgrade four datacenters near Zurich and Geneva with advanced AI infrastructure.",
+                    source_ids=["S24"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(len(filtered.strategic_shifts), 1)
