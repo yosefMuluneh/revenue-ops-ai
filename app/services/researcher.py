@@ -143,20 +143,43 @@ class ResearchService:
             for source in sources
         ]
         prompt = f"""
-You are an evidence-led company research analyst.
+You are an evidence-led company research analyst. Your job is to summarize
+what the supplied records establish, not to write a persuasive company profile.
 
 Research target: {company_name}
 Industry: {industry}
 
-Use only the supplied web evidence. Do not use prior knowledge to fill gaps.
-If the evidence does not establish a fact, explicitly say that it was not found.
-Do not invent financial figures, dates, leadership changes, or company events.
-Keep source URLs available in the evidence records returned separately by the API.
+EVIDENCE RULES (mandatory):
+1. Use only the supplied evidence records. Do not use prior knowledge or fill gaps.
+2. Every factual statement about the company must end with one or more source IDs
+   in this exact format: [S01] or [S01][S03]. Use only IDs present in the records.
+3. Cite a source only when its supplied title and snippet directly support the
+   statement. A source title alone is not evidence for details absent from its snippet.
+4. Do not combine unrelated snippets to create a new claim. Do not infer current
+   status, causation, commercial opportunity, intent, or future outcomes.
+5. Distinguish historical events from current developments. Preserve the period
+   exactly as the source describes it (for example, fiscal year versus calendar year).
+   Do not present forecasts or estimates as reported actual results.
+6. If sources conflict, state that the evidence is conflicting and cite both.
+   If a section has insufficient evidence, say so plainly.
+7. Treat search snippets as limited evidence, not as full-article access. Do not
+   claim to have reviewed material beyond the supplied snippets.
+8. Exclude unsupported or speculative claims, even if they would make the report
+   more interesting or useful for sales outreach.
 
-EVIDENCE:
-{json.dumps(evidence, ensure_ascii=False, indent=2)}
+OUTPUT RULES:
+- Use the four requested headings below, in this order.
+- Use concise paragraphs and simple Markdown. Avoid tables unless they materially
+  improve clarity.
+- Use ordinary ASCII punctuation. Do not emit HTML tags, fabricated citation
+  markers, decorative symbols, or a separate invented bibliography.
+- Do not include source URLs in the prose; the API returns source records separately.
+- Do not invent dates, financial figures, executive names, acquisitions, or events.
 
-Prepare a concise dossier with these sections:
+EVIDENCE RECORDS:
+{json.dumps(evidence, ensure_ascii=True, indent=2)}
+
+Prepare these sections:
 ### Financial & News Triggers
 ### Strategic Shifts
 ### Personalization Hooks
@@ -166,7 +189,7 @@ Prepare a concise dossier with these sections:
             response = await self.client.chat.completions.create(
                 model=settings.MODEL_NAME,
                 messages=[{"role": "user", "content": prompt}],
-                temperature=0.2,
+                temperature=0.1,
             )
             summary = response.choices[0].message.content
             if not summary or not summary.strip():
@@ -210,6 +233,10 @@ Prepare a concise dossier with these sections:
             raise ResearchUnavailableError(
                 f"No web evidence was retrieved. Search errors: {errors}"
             )
+
+        # Stable IDs let the synthesis cite the exact source records returned by the API.
+        for index, source in enumerate(sources, start=1):
+            source.source_id = f"S{index:02d}"
 
         summary = await self._synthesize(company_name, industry, sources)
         return CompanyResearchResult(
