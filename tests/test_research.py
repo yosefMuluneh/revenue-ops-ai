@@ -63,6 +63,29 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
         self.assertEqual(sources[0].published_at, "Nov 20, 2026")
         self.assertIsNotNone(sources[0].retrieved_at.tzinfo)
 
+    def test_parse_sources_normalizes_mojibake_in_source_metadata(self):
+        sources = ResearchService._parse_sources(
+            "strategy",
+            {
+                "organic": [
+                    {
+                        "title": "Fiveâyear partnership",
+                        "link": "https://example.com/partnership",
+                        "snippet": "The agreement includes a 24âhour support window Â· Details.",
+                        "date": "Nov 20, 2026",
+                    }
+                ]
+            },
+        )
+
+        self.assertEqual(sources[0].title, "Five-year partnership")
+        self.assertEqual(
+            sources[0].snippet,
+            "The agreement includes a 24-hour support window - Details.",
+        )
+        self.assertNotIn("â", sources[0].snippet)
+        self.assertNotIn("Â", sources[0].snippet)
+
     def test_structured_synthesis_renders_ascii_citations_deterministically(self):
         synthesis = ResearchSynthesis(
             financial_news_triggers=[
@@ -414,6 +437,48 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(filtered.personalization_hooks, [])
 
+    def test_filter_rejects_signed_agreement_claim_when_source_only_says_will_adopt(self):
+        source = make_evidence_source(
+            "S09",
+            "strategy",
+            "Five-year agreement advances Manulife's priority; Manulife will adopt "
+            "Microsoft's Frontier Suite and deploy AI tools.",
+        )
+        synthesis = ResearchSynthesis(
+            strategic_shifts=[
+                ResearchClaim(
+                    statement=(
+                        "Manulife signed a five-year agreement to adopt Microsoft's "
+                        "Frontier Suite as part of its AI transformation."
+                    ),
+                    source_ids=["S09"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.strategic_shifts, [])
+
+    def test_filter_keeps_future_commitment_in_future_tense(self):
+        source = make_evidence_source(
+            "S09",
+            "strategy",
+            "Manulife will adopt Microsoft's Frontier Suite and deploy AI tools.",
+        )
+        synthesis = ResearchSynthesis(
+            strategic_shifts=[
+                ResearchClaim(
+                    statement="Manulife will adopt Microsoft's Frontier Suite.",
+                    source_ids=["S09"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(len(filtered.strategic_shifts), 1)
+
     def test_filter_keeps_directly_supported_executive_role(self):
         source = make_evidence_source(
             "S11",
@@ -435,6 +500,58 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
         filtered = ResearchService._filter_synthesis(synthesis, [source])
 
         self.assertEqual(len(filtered.personalization_hooks), 1)
+
+    def test_filter_allows_undated_official_microsoft_leadership_directory(self):
+        source = ResearchSource(
+            source_id="S11",
+            category="leadership",
+            title="Leadership",
+            url="https://www.microsoft.com/en-us/about/leadership",
+            snippet=(
+                "Satya Nadella. Chairman and Chief Executive Officer; "
+                "Brad Smith. Vice Chair and President."
+            ),
+            published_at=None,
+            retrieved_at=datetime.now(timezone.utc),
+        )
+        synthesis = ResearchSynthesis(
+            personalization_hooks=[
+                ResearchClaim(
+                    statement=(
+                        "Satya Nadella is Chairman and Chief Executive Officer "
+                        "of Microsoft."
+                    ),
+                    source_ids=["S11"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(len(filtered.personalization_hooks), 1)
+
+    def test_filter_rejects_undated_unofficial_leadership_source(self):
+        source = make_evidence_source(
+            "S12",
+            "leadership",
+            "Satya Nadella is Chairman and Chief Executive Officer of Microsoft.",
+            published_at=None,
+        )
+        synthesis = ResearchSynthesis(
+            personalization_hooks=[
+                ResearchClaim(
+                    statement=(
+                        "Satya Nadella is Chairman and Chief Executive Officer "
+                        "of Microsoft."
+                    ),
+                    source_ids=["S12"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.personalization_hooks, [])
 
     def test_filter_rejects_claim_when_cited_source_category_is_wrong(self):
         source = make_evidence_source(
