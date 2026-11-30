@@ -565,14 +565,20 @@ STRICT EVIDENCE RULES:
 7. Strategic shifts must be recent announcements or changes in direction.
    Exclude acquisition-history lists and completed deals announced before
    the previous calendar year; do not present historical events as current strategy.
-8. Personalization hooks are limited to current named executives and their roles,
+   Preserve the source's exact event status and tense: "will deploy" is not
+   "deployed", "plans to" is not "launched", and an announced intention is not
+   a completed outcome.
+8. Financial claims must come from a dated source published within the last
+   365 days. Do not use undated financial snippets. If a source does not state
+   the reporting period for a metric, omit the metric rather than guessing.
+9. Personalization hooks are limited to current named executives and their roles,
    or recent company-specific initiatives directly useful in a business discussion.
    Exclude generic leadership rosters, unrelated incidents, and unsupported
    interpretations of outages or internal slogans.
-9. Do not make comparative claims unless the supplied snippet explicitly supports
-   the comparison and identifies the benchmark.
-10. If evidence is insufficient for a section, return an empty array for it.
-11. The concise_summary must contain only a few of the strongest, non-duplicative
+10. Do not make comparative claims unless the supplied snippet explicitly supports
+    the comparison and identifies the benchmark.
+11. If evidence is insufficient for a section, return an empty array for it.
+12. The concise_summary must contain only a few of the strongest, non-duplicative
     claims already supported by their cited source records.
 
 OUTPUT CONTRACT:
