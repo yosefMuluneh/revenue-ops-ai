@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ResearchSource(BaseModel):
@@ -22,7 +22,7 @@ class ResearchQueryResult(BaseModel):
 
     category: str
     query: str
-    sources: list[ResearchSource] = []
+    sources: list[ResearchSource] = Field(default_factory=list)
     error: Optional[str] = None
 
 
