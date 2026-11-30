@@ -47,7 +47,7 @@ Edit `.env` and provide valid credentials and a local PostgreSQL database URL. C
 ```env
 DATABASE_URL=postgresql+asyncpg://postgres:your_password@localhost:5432/revops_ai
 GROQ_API_KEY=your_groq_api_key
-MODEL_NAME=llama-3.3-70b-versatile
+MODEL_NAME=openai/gpt-oss-120b
 SERPER_API_KEY=your_serper_api_key
 DB_ECHO=false
 LOG_LEVEL=INFO
@@ -118,7 +118,7 @@ The application does not create or mutate database tables during startup. Keep s
 | `DATABASE_URL` | Yes | Async SQLAlchemy PostgreSQL URL; use `postgresql+asyncpg://...` |
 | `GROQ_API_KEY` | Yes | LLM provider credential |
 | `SERPER_API_KEY` | Yes | Web search credential |
-| `MODEL_NAME` | No | Model identifier; defaults to `llama-3.3-70b-versatile` |
+| `MODEL_NAME` | No | Model identifier; defaults to `openai/gpt-oss-120b` |
 | `DB_ECHO` | No | Enable SQLAlchemy SQL logging; defaults to `false` |
 | `LOG_LEVEL` | No | Application log level; defaults to `INFO` |
 | `RESEARCH_TIMEOUT_SECONDS` | No | Per-request search timeout; defaults to `10` |
