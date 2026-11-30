@@ -125,7 +125,7 @@ class ResearchService:
         }
         evidence_numbers = {
             number.replace(",", "").rstrip("%")
-            for number in re.findall(r"\\b\\d[\\d,]*(?:\\.\\d+)?%?\\b", evidence)
+            for number in re.findall(r"\b\d[\d,]*(?:\.\d+)?%?\b", evidence)
         }
         if not claim_numbers.issubset(evidence_numbers):
             return False
