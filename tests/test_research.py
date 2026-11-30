@@ -487,6 +487,29 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(filtered.financial_news_triggers, [])
 
+    def test_filter_removes_stale_strategic_publications(self):
+        source = make_evidence_source(
+            "S05",
+            "strategy",
+            "Microsoft will upgrade its four datacenters near Zurich and Geneva with advanced AI infrastructure.",
+            published_at="June 2, 2025",
+        )
+        synthesis = ResearchSynthesis(
+            strategic_shifts=[
+                ResearchClaim(
+                    statement=(
+                        "Microsoft will upgrade its four datacenters near Zurich "
+                        "and Geneva with advanced AI infrastructure."
+                    ),
+                    source_ids=["S05"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.strategic_shifts, [])
+
     def test_filter_keeps_recent_supported_partnership(self):
         source = make_evidence_source(
             "S06",
