@@ -435,6 +435,10 @@ class ResearchService:
                 break
             text = repaired
 
+        # Some providers/terminal paths drop the continuation bytes after
+        # the common UTF-8 en-dash marker, leaving strings such as "Fiveâyear".
+        text = re.sub(r"â(?=[A-Za-z0-9])", "-", text)
+
         replacements = {
             "\u00a0": " ",
             "\u202f": " ",
