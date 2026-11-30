@@ -72,7 +72,7 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
 
     def test_statement_normalization_repairs_mojibake_and_typography(self):
         normalized = ResearchService._normalize_statement(
-            "Revenue was $10â\\u0080¯billion; the 24â\\u0080\\u0091hour outage "
+            "Revenue was $10â\u0080¯billion; the 24â\u0080\u0091hour outage "
             "affected cafÃ© operations."
         )
 
@@ -86,7 +86,7 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
         synthesis = ResearchSynthesis(
             financial_news_triggers=[
                 ResearchClaim(
-                    statement="Revenue was $10â\\u0080¯billion.",
+                    statement="Revenue was $10â\u0080¯billion.",
                     source_ids=["S01"],
                 )
             ]
@@ -96,7 +96,7 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
 
         self.assertIn("- Revenue was $10 billion. [S01]", rendered)
         self.assertNotIn("â", rendered)
-        self.assertNotIn("\\u0080", rendered)
+        self.assertNotIn("\u0080", rendered)
 
     def test_structured_synthesis_rejects_unknown_source_ids(self):
         content = (
