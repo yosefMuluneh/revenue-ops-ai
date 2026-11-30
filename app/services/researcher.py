@@ -150,8 +150,8 @@ class ResearchService:
         statement: str,
         source: ResearchSource,
     ) -> bool:
-        """Do not assign a quarter to a metric unless the snippet states that quarter."""
-        claim = statement.lower()
+        """Require the metric's own snippet clause to establish its claimed period."""
+        claim = ResearchService._normalize_statement(statement).lower()
         snippet = ResearchService._normalize_statement(source.snippet).lower()
 
         quarter_patterns = {
@@ -165,16 +165,54 @@ class ResearchService:
             for quarter, pattern in quarter_patterns.items()
             if re.search(pattern, claim)
         ]
-        if not claimed_quarters:
-            return True
 
-        # Search-result titles often identify an earnings release (for example,
-        # "FY26 Q4") while its snippet may quote full-year metrics. Only the
-        # snippet can establish the period associated with the reported metric.
-        return all(
-            re.search(quarter_patterns[quarter], snippet)
-            for quarter in claimed_quarters
-        )
+        # A release heading such as "FY26 Q4" must not lend its period to a
+        # separate annual metric bullet in the same search-result snippet.
+        clauses = [
+            clause.strip()
+            for clause in re.split(r"[·•;]|(?<=[.!?])\s+", snippet)
+            if clause.strip()
+        ]
+        metric_terms = {
+            term for term in re.findall(r"[a-z]+", claim)
+            if term in {
+                "revenue", "income", "profit", "earnings", "sales",
+                "growth", "margin", "cash", "capex", "azure", "cloud",
+            }
+        }
+        metric_clauses = [
+            clause for clause in clauses
+            if metric_terms & set(re.findall(r"[a-z]+", clause))
+        ]
+        if not metric_clauses:
+            return not claimed_quarters
+
+        if claimed_quarters:
+            for quarter in claimed_quarters:
+                pattern = quarter_patterns[quarter]
+                if not any(re.search(pattern, clause) for clause in metric_clauses):
+                    return False
+
+        # A fiscal year must be stated alongside the metric, not inferred from
+        # a search-result title or publication date.
+        claimed_fiscal_years = set(re.findall(r"\bfy\s?20(\d{2})\b", claim))
+        if claimed_fiscal_years and not any(
+            any(re.search(rf"\bfy\s?20{year}\b", clause) for year in claimed_fiscal_years)
+            for clause in metric_clauses
+        ):
+            return False
+
+        if "annual" in claim or "full-year" in claim or "full year" in claim:
+            annual_patterns = (
+                r"\bannual\b", r"\bfull[- ]year\b", r"\bfor the year\b"
+            )
+            if not any(
+                any(re.search(pattern, clause) for pattern in annual_patterns)
+                for clause in metric_clauses
+            ):
+                return False
+
+        return True
 
     @staticmethod
     def _is_stale_acquisition_claim(
@@ -533,7 +571,11 @@ EVIDENCE RECORDS:
     ) -> CompanyResearchResult:
         queries = {
             "financials": f"{company_name} financial news funding revenue growth",
-            "strategy": f"{company_name} {industry} new products mergers acquisitions expansion",
+            "strategy": (
+                f'"{company_name}" (partnership OR launch OR product OR AI initiative '
+                f'OR expansion OR strategic investment) after:2025-01-01 '
+                f'-acquisition-history -merger-timeline'
+            ),
             "leadership": f"{company_name} leadership team recent news announcements",
         }
 
