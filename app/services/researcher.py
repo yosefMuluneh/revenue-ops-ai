@@ -94,14 +94,60 @@ class ResearchService:
         return synthesis
 
     @staticmethod
+    def _normalize_statement(value: str) -> str:
+        """Repair common UTF-8-as-Latin-1 mojibake and normalize report typography."""
+        import unicodedata
+
+        text = unicodedata.normalize("NFC", value)
+
+        # Recover UTF-8 bytes that were incorrectly decoded as Latin-1.
+        # Repeat to handle text that passed through this mistake more than once.
+        mojibake_markers = ("â", "Ã", "Â", "ð")
+        for _ in range(2):
+            if not any(marker in text for marker in mojibake_markers):
+                break
+            try:
+                repaired = text.encode("latin-1").decode("utf-8")
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                break
+            if repaired == text:
+                break
+            text = repaired
+
+        replacements = {
+            "\u00a0": " ",
+            "\u202f": " ",
+            "\u2007": " ",
+            "\u2011": "-",
+            "\u2010": "-",
+            "\u2012": "-",
+            "\u2013": "-",
+            "\u2014": "-",
+            "\u2018": "'",
+            "\u2019": "'",
+            "\u201c": '"',
+            "\u201d": '"',
+            "\u2026": "...",
+        }
+        text = "".join(replacements.get(char, char) for char in text)
+
+        # Remove stray C0/C1 control characters, preserving ordinary whitespace.
+        text = "".join(
+            char
+            for char in text
+            if char in "\\n\\t" or unicodedata.category(char) not in {"Cc", "Cf"}
+        )
+        return text.strip()
+
+    @staticmethod
     def _render_synthesis(synthesis: ResearchSynthesis) -> str:
-        """Render stable Markdown and citation markers without model formatting."""
+        """Render normalized Markdown and stable citation markers."""
         sections = []
         for field_name, title in SECTION_TITLES:
             claims = getattr(synthesis, field_name)
             if claims:
                 body = "\n".join(
-                    "- " + claim.statement.strip() + " " +
+                    "- " + ResearchService._normalize_statement(claim.statement) + " " +
                     "".join(f"[{source_id}]" for source_id in claim.source_ids)
                     for claim in claims
                 )
