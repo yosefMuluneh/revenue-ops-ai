@@ -160,6 +160,78 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(filtered.financial_news_triggers, [])
 
+    def test_filter_rejects_annual_metric_mislabeled_as_quarterly_from_release_heading(self):
+        source = ResearchSource(
+            source_id="S01",
+            category="financials",
+            title="FY26 Q4 - Press Releases - Investor Relations",
+            url="https://example.com/fy26-q4",
+            snippet=(
+                "Earnings Release FY26 Q4 · Revenue was $331.8 billion and increased "
+                "18% · Operating income was $155.2 billion and increased 21%"
+            ),
+            published_at=None,
+            retrieved_at=datetime.now(timezone.utc),
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Revenue was $331.8 billion in FY26 Q4, up 18% year-over-year.",
+                    source_ids=["S01"],
+                ),
+                ResearchClaim(
+                    statement="Operating income was $155.2 billion in FY26 Q4, up 21%.",
+                    source_ids=["S01"],
+                ),
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.financial_news_triggers, [])
+
+    def test_filter_keeps_quarterly_metric_when_period_is_in_same_metric_clause(self):
+        source = make_evidence_source(
+            "S04",
+            "financials",
+            "The company reported revenue of $92.3 billion during Q1 and net income of $33.6 billion during Q1.",
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="The company reported revenue of $92.3 billion during Q1.",
+                    source_ids=["S04"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(len(filtered.financial_news_triggers), 1)
+
+    def test_filter_rejects_fiscal_year_inferred_only_from_source_title(self):
+        source = ResearchSource(
+            source_id="S05",
+            category="financials",
+            title="Microsoft 2026 Annual Report",
+            url="https://example.com/annual-report",
+            snippet="Revenue was $331.8 billion, up 18 percent year-over-year.",
+            published_at=None,
+            retrieved_at=datetime.now(timezone.utc),
+        )
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Microsoft revenue was $331.8 billion in FY26.",
+                    source_ids=["S05"],
+                )
+            ]
+        )
+
+        filtered = ResearchService._filter_synthesis(synthesis, [source])
+
+        self.assertEqual(filtered.financial_news_triggers, [])
+
     def test_filter_removes_historical_acquisitions_from_strategic_shifts(self):
         source = make_evidence_source(
             "S08",
