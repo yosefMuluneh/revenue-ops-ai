@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 from app.schemas.research import ResearchQueryResult, ResearchSource
 from app.services.researcher import (
@@ -73,6 +73,7 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
         self.assertEqual(result.summary, "Evidence-based summary")
         self.assertEqual(len(result.sources), 1)
         self.assertEqual(result.sources[0].url, "https://example.com/news")
+        self.assertEqual(result.sources[0].source_id, "S01")
         service._synthesize.assert_awaited_once()
 
     async def test_all_searches_failing_does_not_call_llm(self):
