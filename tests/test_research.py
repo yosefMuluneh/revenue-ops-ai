@@ -70,6 +70,34 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
         self.assertIn("### Concise Summary", rendered)
         self.assertNotIn("ã", rendered)
 
+    def test_statement_normalization_repairs_mojibake_and_typography(self):
+        normalized = ResearchService._normalize_statement(
+            "Revenue was $10â\\u0080¯billion; the 24â\\u0080\\u0091hour outage "
+            "affected cafÃ© operations."
+        )
+
+        self.assertEqual(
+            normalized,
+            "Revenue was $10 billion; the 24-hour outage affected café operations.",
+        )
+        self.assertTrue(normalized.isprintable())
+
+    def test_renderer_normalizes_model_text_before_returning_report(self):
+        synthesis = ResearchSynthesis(
+            financial_news_triggers=[
+                ResearchClaim(
+                    statement="Revenue was $10â\\u0080¯billion.",
+                    source_ids=["S01"],
+                )
+            ]
+        )
+
+        rendered = ResearchService._render_synthesis(synthesis)
+
+        self.assertIn("- Revenue was $10 billion. [S01]", rendered)
+        self.assertNotIn("â", rendered)
+        self.assertNotIn("\\u0080", rendered)
+
     def test_structured_synthesis_rejects_unknown_source_ids(self):
         content = (
             '{"financial_news_triggers": ['
