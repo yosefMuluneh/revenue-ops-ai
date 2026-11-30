@@ -155,10 +155,10 @@ class ResearchService:
         snippet = ResearchService._normalize_statement(source.snippet).lower()
 
         quarter_patterns = {
-            1: r"\\b(?:q1|first[- ]quarter)\\b",
-            2: r"\\b(?:q2|second[- ]quarter)\\b",
-            3: r"\\b(?:q3|third[- ]quarter)\\b",
-            4: r"\\b(?:q4|fourth[- ]quarter)\\b",
+            1: r"\b(?:q1|first[- ]quarter)\b",
+            2: r"\b(?:q2|second[- ]quarter)\b",
+            3: r"\b(?:q3|third[- ]quarter)\b",
+            4: r"\b(?:q4|fourth[- ]quarter)\b",
         }
         claimed_quarters = [
             quarter
