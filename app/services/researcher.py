@@ -294,7 +294,7 @@ class ResearchService:
 
     @staticmethod
     def _is_stale_publication(source: ResearchSource) -> bool:
-        """Reject undated or older-than-365-day financial evidence."""
+        """Reject undated or older-than-365-day evidence."""
         if not source.published_at:
             return True
 
@@ -463,7 +463,7 @@ class ResearchService:
                     ):
                         continue
                     if (
-                        section_name == "financial_news_triggers"
+                        section_name in {"financial_news_triggers", "strategic_shifts"}
                         and ResearchService._is_stale_publication(source)
                     ):
                         continue
@@ -812,6 +812,8 @@ STRICT EVIDENCE RULES:
    operating developments. Exclude share-price multiples and generic valuation
    commentary unless directly material to a recent company event.
 7. Strategic shifts must be recent, material company developments.
+   Require a dated source published within the last 365 days; omit undated or
+   older strategic announcements rather than presenting them as current.
    Prioritize externally verifiable partnerships, product launches, deployments,
    infrastructure investments, major agreements, and geographic or market
    expansion. Inspect every strategy record before deciding the section is empty.
