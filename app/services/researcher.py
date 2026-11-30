@@ -313,7 +313,7 @@ class ResearchService:
     def _is_valuation_commentary(statement: str, source: ResearchSource) -> bool:
         """Exclude stock-market multiples from operational financial news triggers."""
         text = f"{statement} {source.snippet}".lower()
-        valuation_phrases = (
+        market_commentary_phrases = (
             "times earnings",
             "price-to-earnings",
             "price to earnings",
@@ -321,8 +321,19 @@ class ResearchService:
             "shares were trading",
             "stock was trading",
             "trading at approximately",
+            "all-time high",
+            "record high",
+            "share price",
+            "stock price",
+            "stock rise",
+            "stock rally",
+            "shares rose",
+            "shares climbed",
+            "shares gained",
+            "market capitalization",
+            "market cap",
         )
-        return any(phrase in text for phrase in valuation_phrases)
+        return any(phrase in text for phrase in market_commentary_phrases)
 
     @staticmethod
     def _filter_synthesis(
@@ -406,6 +417,29 @@ class ResearchService:
                     claim.model_copy(update={"source_ids": supporting_sources})
                 )
             filtered_sections[section_name] = accepted
+
+        # Build the summary only from claims that survived section-specific
+        # evidence checks. Never allow the model to reintroduce rejected claims.
+        summary_claims = []
+        summary_seen = set()
+        for section_name in (
+            "financial_news_triggers",
+            "strategic_shifts",
+            "personalization_hooks",
+        ):
+            for claim in filtered_sections[section_name]:
+                normalized = ResearchService._normalize_statement(
+                    claim.statement
+                ).casefold()
+                if normalized in summary_seen:
+                    continue
+                summary_seen.add(normalized)
+                summary_claims.append(claim)
+                if len(summary_claims) == 5:
+                    break
+            if len(summary_claims) == 5:
+                break
+        filtered_sections["concise_summary"] = summary_claims
 
         if removed_claims:
             logger.info(
