@@ -121,7 +121,7 @@ class ResearchService:
 
         claim_numbers = {
             number.replace(",", "").rstrip("%")
-            for number in re.findall(r"\\b\\d[\\d,]*(?:\\.\\d+)?%?\\b", claim)
+            for number in re.findall(r"\b\d[\d,]*(?:\.\d+)?%?\b", claim)
         }
         evidence_numbers = {
             number.replace(",", "").rstrip("%")
@@ -157,7 +157,7 @@ class ResearchService:
             return False
         years = [
             int(year)
-            for year in re.findall(r"\\b(?:19|20)\\d{2}\\b", text)
+            for year in re.findall(r"\b(?:19|20)\d{2}\b", text)
         ]
         if not years:
             return False
