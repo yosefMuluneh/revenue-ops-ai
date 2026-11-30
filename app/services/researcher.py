@@ -688,6 +688,95 @@ class ResearchService:
             error="Search provider request failed.",
         )
 
+    async def _synthesize_strategic_fallback(
+        self,
+        company_name: str,
+        industry: str,
+        sources: list[ResearchSource],
+    ) -> list:
+        """Run a focused second pass when the broad synthesis omits strategy evidence."""
+        strategy_sources = [
+            source for source in sources if source.category == "strategy"
+        ]
+        if not strategy_sources:
+            return []
+
+        evidence = [source.model_dump(mode="json") for source in strategy_sources]
+        prompt = f"""
+You are performing a focused evidence audit for the strategic-shifts section
+of a company research report.
+
+Company: {company_name}
+Industry: {industry}
+
+Review EVERY supplied strategy source. Do not summarize the company generally.
+Extract each distinct, recent, material external development that is directly
+stated in a snippet: partnerships, major agreements, product launches,
+deployments, infrastructure investments, or geographic/market expansion.
+Do not omit a development merely because it appears in a secondary source.
+Exclude generic commentary, internal process/frameworks, old acquisition
+history, and developments that are only speculative.
+
+For every claim:
+- State the named parties and material amount/duration when present.
+- Preserve exact event status and tense. "Will adopt" is not "adopted";
+  "pledged" is not "spent"; "expanded a partnership" is not "completed a rollout".
+- Cite only source IDs whose snippets directly support the complete statement.
+- Do not infer an agreement was signed unless the snippet says it was signed.
+- Return an empty array only if none of the supplied snippets support a material
+  external development.
+
+Return only valid JSON in this exact shape:
+{{
+  "strategic_shifts": [
+    {{"statement": "One directly supported development.", "source_ids": ["S01"]}}
+  ]
+}}
+Use source IDs exactly as supplied. Do not include markdown or citation markers.
+
+STRATEGY EVIDENCE:
+{json.dumps(evidence, ensure_ascii=True, indent=2)}
+"""
+        try:
+            response = await self.client.chat.completions.create(
+                model=settings.MODEL_NAME,
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0,
+                response_format={"type": "json_object"},
+            )
+            content = response.choices[0].message.content
+            if not content or not content.strip():
+                logger.warning(
+                    "Focused strategy synthesis returned empty output for company=%s",
+                    company_name,
+                )
+                return []
+            focused = self._parse_synthesis(content, strategy_sources)
+            filtered = self._filter_synthesis(focused, strategy_sources)
+            logger.info(
+                "Focused strategy pass company=%s candidates=%s accepted=%s",
+                company_name,
+                sum(len(getattr(focused, name)) for name in (
+                    "financial_news_triggers", "strategic_shifts",
+                    "personalization_hooks", "concise_summary",
+                )),
+                len(filtered.strategic_shifts),
+            )
+            return filtered.strategic_shifts
+        except ResearchGenerationError:
+            logger.warning(
+                "Focused strategy synthesis failed validation for company=%s",
+                company_name,
+                exc_info=True,
+            )
+            return []
+        except Exception:
+            logger.exception(
+                "Focused strategy synthesis failed for company=%s",
+                company_name,
+            )
+            return []
+
     async def _synthesize(
         self,
         company_name: str,
@@ -780,6 +869,31 @@ EVIDENCE RECORDS:
                 raise ResearchGenerationError("The language model returned an empty response.")
             synthesis = self._parse_synthesis(content, sources)
             filtered_synthesis = self._filter_synthesis(synthesis, sources)
+
+            # Broad prompts can under-select a material item among many records.
+            # If that section is empty, make one targeted pass over strategy
+            # evidence instead of weakening the claim validator.
+            if not filtered_synthesis.strategic_shifts:
+                focused_claims = await self._synthesize_strategic_fallback(
+                    company_name,
+                    industry,
+                    sources,
+                )
+                if focused_claims:
+                    filtered_synthesis = filtered_synthesis.model_copy(
+                        update={"strategic_shifts": focused_claims}
+                    )
+                    filtered_synthesis = self._filter_synthesis(
+                        filtered_synthesis,
+                        sources,
+                    )
+
+            logger.info(
+                "Research synthesis company=%s generated_claims=%s accepted_claims=%s",
+                company_name,
+                sum(len(getattr(synthesis, name)) for name, _ in SECTION_TITLES),
+                sum(len(getattr(filtered_synthesis, name)) for name, _ in SECTION_TITLES),
+            )
             return self._render_synthesis(filtered_synthesis)
         except ResearchGenerationError:
             raise
