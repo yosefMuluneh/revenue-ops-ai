@@ -143,7 +143,7 @@ class ResearchService:
 
         overlap = len(claim_terms & evidence_terms)
         minimum_overlap = 1 if len(claim_terms) == 1 else 2
-        return overlap >= minimum_overlap and overlap / len(claim_terms) >= 0.30
+        return overlap >= minimum_overlap and overlap / len(claim_terms) >= 0.35
 
     @staticmethod
     def _is_stale_acquisition_claim(
@@ -172,6 +172,32 @@ class ResearchService:
         return max(event_years) < datetime.now(timezone.utc).year - 1
 
     @staticmethod
+    def _is_stale_publication(source: ResearchSource) -> bool:
+        """Reject dated background articles older than the previous calendar year."""
+        if not source.published_at:
+            return False
+        years = [
+            int(year)
+            for year in re.findall(r"\b(?:19|20)\d{2}\b", source.published_at)
+        ]
+        return bool(years) and max(years) < datetime.now(timezone.utc).year - 1
+
+    @staticmethod
+    def _is_valuation_commentary(statement: str, source: ResearchSource) -> bool:
+        """Exclude stock-market multiples from operational financial news triggers."""
+        text = f"{statement} {source.snippet}".lower()
+        valuation_phrases = (
+            "times earnings",
+            "price-to-earnings",
+            "price to earnings",
+            "p/e ratio",
+            "shares were trading",
+            "stock was trading",
+            "trading at approximately",
+        )
+        return any(phrase in text for phrase in valuation_phrases)
+
+    @staticmethod
     def _filter_synthesis(
         synthesis: ResearchSynthesis,
         sources: list[ResearchSource],
@@ -198,6 +224,16 @@ class ResearchService:
                     if allowed_categories and source.category not in allowed_categories:
                         continue
                     if not ResearchService._claim_source_supports(claim.statement, source):
+                        continue
+                    if (
+                        section_name == "financial_news_triggers"
+                        and ResearchService._is_valuation_commentary(claim.statement, source)
+                    ):
+                        continue
+                    if (
+                        section_name in {"financial_news_triggers", "strategic_shifts"}
+                        and ResearchService._is_stale_publication(source)
+                    ):
                         continue
                     if (
                         section_name == "strategic_shifts"
