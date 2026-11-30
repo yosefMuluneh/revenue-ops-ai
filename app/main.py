@@ -1,35 +1,53 @@
-from fastapi import FastAPI
+import logging
 from contextlib import asynccontextmanager
-from app.core.config import settings
+
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
 from app.api.v1.endpoints import router as v1_router
-# 1. Import your engine and Base
-from app.core.db import engine, Base 
+from app.core.db import engine
+
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # This runs when the server starts
-    print(f"🚀 RevOps AI Engine Online | Model: {settings.MODEL_NAME}")
-    
-    # 2. Create tables in PostgreSQL if they don't exist
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    print("✅ Database tables initialized (if they didn't exist)")
-    
+    """Manage application resources without mutating the database schema."""
+    logger.info("RevOps AI API starting")
     yield
-    # This runs when the server stops
-    print("🛑 AI Engine Shutting Down")
+    await engine.dispose()
+    logger.info("RevOps AI API stopped")
+
 
 app = FastAPI(
     title="RevOps AI Engine",
-    description="Autonomous Lead Research & Outreach Backend",
+    description="AI-assisted lead research and outreach backend.",
     version="0.1.0",
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
-# Root health check
-@app.get("/health")
-async def health_check():
-    return {"status": "online", "database": "connected"}
 
-# Include all our API routes
+@app.get("/health", tags=["Health"])
+async def health_check():
+    """Liveness probe: confirms that the API process is responding."""
+    return {"status": "ok"}
+
+
+@app.get("/health/ready", tags=["Health"])
+async def readiness_check():
+    """Readiness probe: confirms that the database can execute a query."""
+    try:
+        async with engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        logger.exception("Database readiness check failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Database is unavailable",
+        ) from exc
+
+    return {"status": "ready", "database": "connected"}
+
+
 app.include_router(v1_router, prefix="/api/v1")
