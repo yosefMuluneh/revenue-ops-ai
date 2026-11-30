@@ -137,7 +137,7 @@ class ResearchServiceTests(IsolatedAsyncioTestCase):
             "strategy",
             "Microsoft announced in January 2022 that it would acquire "
             "Activision Blizzard for $68.7 billion.",
-            published_at="January 2022",
+            published_at="November 2026",
         )
         synthesis = ResearchSynthesis(
             strategic_shifts=[
