@@ -908,44 +908,8 @@ EVIDENCE RECORDS:
         company_name: str,
         industry: str,
     ) -> CompanyResearchResult:
-        queries = {
-            "financials": f"{company_name} financial news funding revenue growth",
-            "strategy": (
-                f'"{company_name}" (partnership OR launch OR product OR AI initiative '
-                f'OR expansion OR strategic investment) after:2025-01-01 '
-                f'-acquisition-history -merger-timeline'
-            ),
-            "leadership": f"{company_name} leadership team recent news announcements",
-        }
+        # Import lazily to keep the graph orchestration separate from the
+        # existing search, evidence-validation, and synthesis implementation.
+        from app.services.research_graph import run_company_research
 
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            query_results = await asyncio.gather(
-                *(
-                    self._search_google(client, category, query)
-                    for category, query in queries.items()
-                )
-            )
-
-        sources = [
-            source
-            for query_result in query_results
-            for source in query_result.sources
-        ]
-        if not sources:
-            errors = "; ".join(
-                result.error or "No results"
-                for result in query_results
-            )
-            raise ResearchUnavailableError(
-                f"No web evidence was retrieved. Search errors: {errors}"
-            )
-
-        for index, source in enumerate(sources, start=1):
-            source.source_id = f"S{index:02d}"
-
-        summary = await self._synthesize(company_name, industry, sources)
-        return CompanyResearchResult(
-            summary=summary,
-            sources=sources,
-            query_results=query_results,
-        )
+        return await run_company_research(self, company_name, industry)
