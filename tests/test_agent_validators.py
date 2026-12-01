@@ -35,6 +35,61 @@ class AgentEvidenceValidatorTests(TestCase):
         self.assertEqual(result["accepted"][0]["source_ids"], ["S01"])
         self.assertEqual(result["rejected"], [])
 
+    def test_accepts_equivalent_abbreviated_billion_amount(self):
+        sources = [{
+            "source_id": "S07",
+            "category": "strategy",
+            "title": "EY and Microsoft to invest over $1bn",
+            "url": "https://example.com/ey-microsoft",
+            "snippet": (
+                "EY and Microsoft have expanded their partnership, pledging "
+                "more than $1bn over five years to help organisations scale AI."
+            ),
+            "published_at": "May 22, 2026",
+        }]
+        candidate = {
+            **self.candidate,
+            "trigger": (
+                "EY and Microsoft have pledged more than $1 billion over five "
+                "years to help organisations scale AI."
+            ),
+            "source_ids": ["S07"],
+        }
+
+        result = validate_opportunities([candidate], sources)
+
+        self.assertEqual(len(result["accepted"]), 1)
+        self.assertEqual(result["rejected"], [])
+
+    def test_rejects_financial_amount_with_mismatched_scale(self):
+        sources = [{
+            "source_id": "S07",
+            "category": "strategy",
+            "title": "EY and Microsoft to invest over $1bn",
+            "url": "https://example.com/ey-microsoft",
+            "snippet": (
+                "EY and Microsoft have expanded their partnership, pledging "
+                "more than $1bn over five years to help organisations scale AI."
+            ),
+            "published_at": "May 22, 2026",
+        }]
+        candidate = {
+            **self.candidate,
+            "trigger": (
+                "EY and Microsoft have pledged more than $1 million over five "
+                "years to help organisations scale AI."
+            ),
+            "source_ids": ["S07"],
+        }
+
+        result = validate_opportunities([candidate], sources)
+
+        self.assertEqual(result["accepted"], [])
+        self.assertIn(
+            "trigger_not_supported_by_source",
+            result["rejected"][0]["reasons"],
+        )
+
     def test_rejects_unknown_source_id(self):
         candidate = {**self.candidate, "source_ids": ["S99"]}
 
