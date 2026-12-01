@@ -5,39 +5,44 @@ from pathlib import Path
 
 from app.evaluation.runner import DEFAULT_DATASET, load_benchmark, run_benchmark
 
-PUBLIC_SOURCE_DATASET = DEFAULT_DATASET.with_name("public-source-candidates.json")
-
 
 class ResearchBenchmarkRunnerTests(unittest.TestCase):
     def test_versioned_benchmark_passes_all_regression_thresholds(self):
         report = run_benchmark()
 
-        self.assertEqual(report["dataset_version"], "1.1.0")
-        self.assertEqual(report["case_count"], 8)
+        self.assertEqual(report["dataset_version"], "1.2.0")
+        self.assertEqual(report["case_count"], 10)
         self.assertTrue(report["passed"])
         self.assertEqual(report["violations"], [])
         self.assertEqual(report["aggregate"]["citation_coverage"], 1.0)
         self.assertEqual(report["aggregate"]["citation_validity"], 1.0)
-        self.assertEqual(report["aggregate"]["claim_grounding_precision"], 0.375)
+        self.assertAlmostEqual(report["aggregate"]["claim_grounding_precision"], 6 / 11)
         self.assertEqual(report["aggregate"]["expected_fact_recall"], 1.0)
         self.assertTrue(report["cases"][1]["insufficient_evidence_correct"])
 
-    def test_public_source_candidates_pass_and_remain_pending_human_signoff(self):
-        dataset = load_benchmark(PUBLIC_SOURCE_DATASET)
-        report = run_benchmark(PUBLIC_SOURCE_DATASET)
+    def test_promoted_public_source_cases_pass_canonical_benchmark(self):
+        dataset = load_benchmark(DEFAULT_DATASET)
+        report = run_benchmark(DEFAULT_DATASET)
 
-        self.assertEqual(dataset["version"], "0.1.0")
+        self.assertEqual(dataset["version"], "1.2.0")
+        public_cases = [
+            case for case in dataset["cases"]
+            if case["case_id"] in {
+                "microsoft-fy27-q1-public-source",
+                "nvidia-fy27-q3-public-source",
+            }
+        ]
+        self.assertEqual(len(public_cases), 2)
         self.assertTrue(all(
-            case["review_status"] == "pending_human_signoff"
-            and case.get("review_notes")
-            for case in dataset["cases"]
+            any("Human review completed" in note for note in case.get("review_notes", []))
+            for case in public_cases
         ))
-        self.assertEqual(report["case_count"], 2)
+        self.assertEqual(report["case_count"], 10)
         self.assertTrue(report["passed"], report["violations"])
-        self.assertEqual(report["aggregate"]["claim_grounding_precision"], 1.0)
+        self.assertAlmostEqual(report["aggregate"]["claim_grounding_precision"], 6 / 11)
         self.assertEqual(report["aggregate"]["expected_fact_recall"], 1.0)
         self.assertEqual(
-            {case["case_id"] for case in report["cases"]},
+            {case["case_id"] for case in public_cases},
             {
                 "microsoft-fy27-q1-public-source",
                 "nvidia-fy27-q3-public-source",
