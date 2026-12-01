@@ -52,15 +52,24 @@ a stable `case_id`, a rendered report, source records, optional expected facts,
 and an optional insufficient-evidence expectation. Expected facts specify
 distinctive required terms and the report section in which they must appear.
 
-The current dataset contains two **synthetic smoke/regression cases**:
-one with supported financial and strategic claims, and one with no usable
-evidence. They validate evaluator mechanics and protect basic behavior; they
-are not a representative measure of production research quality.
+The current dataset (version 1.1.0) contains eight **synthetic regression
+fixtures**: supported financial and strategic claims, an insufficient-evidence
+case, a supported paraphrase, and adversarial cases for an incorrect financial
+amount, an incorrect reporting period, future intent misrepresented as a
+completed event, stale strategic evidence, and a wrong-category citation.
 
-Thresholds are configured in the dataset on a 0–1 scale. The initial thresholds
-are intentionally strict for this controlled synthetic fixture. Do not treat
-them as calibrated production targets or lower them simply to make a failing
-run pass.
+Each case can declare exact `expected_metrics`. The runner compares actual
+per-case results with those expectations and fails if a regression occurs.
+Expected facts can also identify their supporting source IDs; fact matching
+requires each configured phrase to appear contiguously in the report claim and
+the expected source IDs to be cited.
+
+Aggregate thresholds are configured on a 0–1 scale. The grounding-precision
+threshold of 0.375 reflects the deliberately mixed positive/adversarial fixture
+set; it is not a target for production research quality. The exact per-case
+expectations are the primary regression gates. Do not treat aggregate fixture
+scores as calibrated production metrics or lower thresholds simply to make a
+failing run pass.
 
 ## Tests
 
@@ -75,13 +84,15 @@ credentials or network access.
 ## Limitations and next steps
 
 These are engineering metrics, not proof that automated checks establish
-truth. Lexical overlap can miss paraphrases and can occasionally accept a
-semantically wrong claim. Expected-fact matching is exact normalized-term
-coverage, not semantic equivalence. The benchmark currently has only two
-synthetic cases and does not yet test live provider behavior, source freshness
-across time, broad company/industry diversity, or nuanced semantic entailment.
+truth. Claim grounding reuses the research service's conservative lexical and
+numeric support check, plus financial-period, source-freshness, strategic event
+status, and report-section/category checks. This remains heuristic validation,
+not semantic entailment. Phrase-based expected-fact matching can still miss
+valid paraphrases and should be reviewed when benchmark cases are authored.
 
-The next evaluation increment should curate reviewed real-world examples,
-include adversarial unsupported claims and paraphrases, document expected
-answers with source provenance, and establish thresholds from measured
-baseline performance. Human review remains necessary for semantic quality.
+The fixtures use controlled synthetic evidence and `example.com` URLs; they do
+not claim to be externally verified company research. They test deterministic
+failure modes without network access. A subsequent benchmark increment should
+add human-reviewed public-source examples with archived source snippets,
+publication dates, expected claims, source provenance, and reviewer notes.
+Human review remains necessary for semantic quality.
