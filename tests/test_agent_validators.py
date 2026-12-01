@@ -1,0 +1,136 @@
+from unittest import TestCase
+
+from app.services.agent_validators import (
+    validate_opportunities,
+    validate_outreach_draft,
+)
+
+
+class AgentEvidenceValidatorTests(TestCase):
+    def setUp(self):
+        self.sources = [
+            {
+                "source_id": "S01",
+                "category": "strategy",
+                "title": "Example launches platform",
+                "url": "https://example.com/platform",
+                "snippet": "Example Corp launched a new AI platform for enterprise customers.",
+                "published_at": "Nov 20, 2026",
+            }
+        ]
+        self.candidate = {
+            "opportunity_id": "opp-1",
+            "title": "Enterprise platform expansion",
+            "trigger": "Example Corp launched a new AI platform for enterprise customers.",
+            "why_relevant": "This may create a timely discussion about enterprise adoption.",
+            "conversation_angle": "Explore how the platform roadmap affects enterprise workflows.",
+            "source_ids": ["S01"],
+        }
+
+    def test_accepts_opportunity_with_supported_current_strategy_trigger(self):
+        result = validate_opportunities([self.candidate], self.sources)
+
+        self.assertEqual(len(result["accepted"]), 1)
+        self.assertEqual(result["accepted"][0]["validation_status"], "accepted")
+        self.assertEqual(result["accepted"][0]["source_ids"], ["S01"])
+        self.assertEqual(result["rejected"], [])
+
+    def test_rejects_unknown_source_id(self):
+        candidate = {**self.candidate, "source_ids": ["S99"]}
+
+        result = validate_opportunities([candidate], self.sources)
+
+        self.assertEqual(result["accepted"], [])
+        self.assertIn("unknown_source_id", result["rejected"][0]["reasons"])
+
+    def test_rejects_trigger_not_supported_by_source(self):
+        candidate = {
+            **self.candidate,
+            "trigger": "Example Corp acquired a competitor for 900 million dollars.",
+        }
+
+        result = validate_opportunities([candidate], self.sources)
+
+        self.assertEqual(result["accepted"], [])
+        self.assertIn(
+            "trigger_not_supported_by_source",
+            result["rejected"][0]["reasons"],
+        )
+
+    def test_rejects_stale_or_undated_strategy_source(self):
+        sources = [{**self.sources[0], "published_at": None}]
+
+        result = validate_opportunities([self.candidate], sources)
+
+        self.assertEqual(result["accepted"], [])
+        self.assertIn(
+            "trigger_not_supported_by_source",
+            result["rejected"][0]["reasons"],
+        )
+
+    def test_accepts_draft_claim_only_when_it_uses_accepted_evidence(self):
+        opportunities = [self.candidate]
+        statement = self.candidate["trigger"]
+        draft = {
+            "subject": "A thought on your new platform",
+            "body": f"Hello team. {statement} I would welcome a conversation.",
+            "claims": [{"statement": statement, "source_ids": ["S01"]}],
+        }
+
+        result = validate_outreach_draft(draft, opportunities, self.sources)
+
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["validated_claim_count"], 1)
+
+    def test_rejects_draft_claim_using_source_outside_accepted_opportunities(self):
+        opportunities = [{**self.candidate, "source_ids": []}]
+        statement = self.candidate["trigger"]
+        draft = {
+            "subject": "A thought on your new platform",
+            "body": statement,
+            "claims": [{"statement": statement, "source_ids": ["S01"]}],
+        }
+
+        result = validate_outreach_draft(draft, opportunities, self.sources)
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "claim_0_source_not_from_accepted_opportunity",
+            [item["code"] for item in result["findings"]],
+        )
+
+    def test_rejects_unsupported_draft_claim(self):
+        statement = "Example Corp has a severe operational bottleneck."
+        draft = {
+            "subject": "A thought on your operations",
+            "body": statement,
+            "claims": [{"statement": statement, "source_ids": ["S01"]}],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], self.sources)
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "claim_0_unsupported",
+            [item["code"] for item in result["findings"]],
+        )
+
+    def test_rejects_claim_not_present_in_email_body(self):
+        draft = {
+            "subject": "A thought on your new platform",
+            "body": "Hello team. I would welcome a conversation.",
+            "claims": [
+                {
+                    "statement": self.candidate["trigger"],
+                    "source_ids": ["S01"],
+                }
+            ],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], self.sources)
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "claim_0_not_in_body",
+            [item["code"] for item in result["findings"]],
+        )
