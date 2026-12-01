@@ -25,7 +25,10 @@ def get_langsmith_client() -> Client:
 def langsmith_trace_context() -> Iterator[None]:
     """Apply opt-in tracing and privacy settings to the current async context."""
     if not settings.LANGSMITH_TRACING_ENABLED:
-        yield
+        # Explicitly override any process-wide LangSmith tracing environment
+        # settings so this feature remains opt-in at the application level.
+        with tracing_context(enabled=False):
+            yield
         return
 
     client = get_langsmith_client()
