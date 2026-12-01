@@ -62,7 +62,7 @@ def _source_records(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
         return []
     if not isinstance(records, list):
         raise AgentWorkflowError("Research sources must be a list.")
-    return [record for record in records if isinstance(record, dict)]
+    return [record if isinstance(record, dict) else {} for record in records]
 
 
 def _load_context(state: AgentWorkflowState) -> dict[str, Any]:
