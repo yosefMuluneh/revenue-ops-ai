@@ -22,7 +22,8 @@ class ResearchBenchmarkRunnerTests(unittest.TestCase):
 
     def test_threshold_failure_is_reported_without_raising(self):
         payload = load_benchmark(DEFAULT_DATASET)
-        payload["thresholds"] = {"citation_coverage": 1.01}
+        payload["thresholds"] = {"citation_coverage": 1.0}
+        payload["cases"][0]["summary"] = payload["cases"][0]["summary"].replace("[S01]", "")
 
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "benchmark.json"
@@ -31,6 +32,17 @@ class ResearchBenchmarkRunnerTests(unittest.TestCase):
 
         self.assertFalse(report["passed"])
         self.assertEqual(report["violations"][0]["metric"], "citation_coverage")
+        self.assertEqual(report["violations"][0]["actual"], 0.5)
+
+    def test_thresholds_outside_zero_to_one_are_rejected(self):
+        payload = load_benchmark(DEFAULT_DATASET)
+        payload["thresholds"] = {"citation_coverage": 1.01}
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "benchmark.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "between 0 and 1"):
+                run_benchmark(path)
 
     def test_duplicate_case_ids_are_rejected(self):
         payload = load_benchmark(DEFAULT_DATASET)
