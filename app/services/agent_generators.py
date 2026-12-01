@@ -6,13 +6,17 @@ responsible for evidence acceptance.
 """
 import json
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
 from langsmith.wrappers import wrap_openai
 from openai import AsyncOpenAI
+from pydantic import ValidationError
 
 from app.core.config import settings
 from app.core.langsmith import langsmith_trace_context
+from app.schemas.research import ResearchSource
+from app.services.researcher import ResearchService
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +73,22 @@ class AgentGenerationService:
 
         return prepared
 
+    @staticmethod
+    def _is_stale_opportunity_source(record: dict[str, Any]) -> bool:
+        """Mirror validator freshness rules before asking the model to use evidence."""
+        if record.get("category") not in {"financials", "strategy"}:
+            return False
+
+        source_data = dict(record)
+        source_data.setdefault("retrieved_at", datetime.now(timezone.utc))
+        try:
+            source = ResearchSource.model_validate(source_data)
+        except (ValidationError, TypeError, ValueError):
+            # Preserve malformed records for the deterministic validator to reject;
+            # freshness filtering must not hide evidence-quality failures.
+            return False
+        return ResearchService._is_stale_publication(source)
+
     async def _request_json(self, prompt: str, *, operation: str) -> dict[str, Any]:
         try:
             with langsmith_trace_context():
@@ -113,7 +133,12 @@ class AgentGenerationService:
         if not isinstance(industry, str) or not industry.strip():
             raise AgentGenerationError("Lead industry is missing.")
 
-        evidence = self._prepare_sources(sources)
+        prepared_sources = self._prepare_sources(sources)
+        source_records = {record["source_id"]: record for record in sources}
+        evidence = [
+            item for item in prepared_sources
+            if not self._is_stale_opportunity_source(source_records[item["source_id"]])
+        ]
         if not evidence:
             return []
 
@@ -137,6 +162,14 @@ RULES:
 - Keep interpretation separate: why_relevant and conversation_angle must be
   cautious hypotheses, not asserted facts about the company.
 - Do not invent products, relationships, metrics, dates, or commitments.
+- Use only dated financial and strategy sources published within the last 365 days.
+  Undated or older financial/strategy sources are not timely evidence and must
+  not be used for an opportunity.
+- For every financial metric, the exact quarter or fiscal/calendar year must be
+  explicitly stated in the same source snippet clause as the metric. Phrases such
+  as "in the quarter" or "year over year" are not explicit reporting periods.
+  Never infer a reporting period from a title, publication date, or other clause.
+  If the snippet does not identify the period, do not generate that financial trigger.
 - Return zero opportunities when the evidence does not support a timely angle.
 - Return no more than three distinct opportunities.
 - Every opportunity must include at least one source ID.
