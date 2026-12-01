@@ -65,18 +65,28 @@ def run_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
         )
         results.append(metrics.to_dict())
 
-    metric_names = (
-        "citation_coverage",
-        "citation_validity",
-        "claim_grounding_precision",
-        "expected_fact_recall",
-    )
+    totals = {
+        "claim_count": sum(item["claim_count"] for item in results),
+        "cited_claim_count": sum(item["cited_claim_count"] for item in results),
+        "citation_count": sum(item["citation_count"] for item in results),
+        "valid_citation_count": sum(item["valid_citation_count"] for item in results),
+        "grounded_claim_count": sum(item["grounded_claim_count"] for item in results),
+        "expected_fact_count": sum(item["expected_fact_count"] for item in results),
+        "matched_fact_count": sum(item["matched_fact_count"] for item in results),
+    }
     aggregate = {
-        name: round(
-            sum(item[name] for item in results) / len(results),
-            4,
-        )
-        for name in metric_names
+        "citation_coverage": round(
+            totals["cited_claim_count"] / totals["claim_count"], 4
+        ) if totals["claim_count"] else 1.0,
+        "citation_validity": round(
+            totals["valid_citation_count"] / totals["citation_count"], 4
+        ) if totals["citation_count"] else 1.0,
+        "claim_grounding_precision": round(
+            totals["grounded_claim_count"] / totals["claim_count"], 4
+        ) if totals["claim_count"] else 1.0,
+        "expected_fact_recall": round(
+            totals["matched_fact_count"] / totals["expected_fact_count"], 4
+        ) if totals["expected_fact_count"] else 1.0,
     }
     thresholds = dataset.get("thresholds", {})
     violations = []
@@ -110,6 +120,7 @@ def run_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
         "dataset_version": dataset.get("version", "unversioned"),
         "case_count": len(results),
         "aggregate": aggregate,
+        "totals": totals,
         "cases": results,
         "thresholds": thresholds,
         "passed": not violations,
