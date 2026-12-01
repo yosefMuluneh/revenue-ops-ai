@@ -111,7 +111,7 @@ class AgentWorkflowGraphTests(IsolatedAsyncioTestCase):
     async def test_opportunity_generator_cannot_exceed_three_candidates(self):
         self.generate_opportunities.return_value = [{}, {}, {}, {}]
 
-        with self.assertRaisesRegex(Exception, "output limit"):
+        with self.assertRaisesRegex(AgentWorkflowError, "output limit"):
             await self.execute()
 
         self.generate_outreach.assert_not_awaited()
@@ -131,5 +131,5 @@ class AgentWorkflowGraphTests(IsolatedAsyncioTestCase):
             "input_snapshot": {"company": "", "industry": "Software"},
         }
 
-        with self.assertRaisesRegex(Exception, "missing lead context"):
+        with self.assertRaisesRegex(AgentWorkflowError, "missing lead context"):
             await self.execute(context)
