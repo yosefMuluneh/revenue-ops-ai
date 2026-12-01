@@ -1,8 +1,16 @@
 # Stage 5: Agent orchestration and workflow execution
 
-**Status:** Architecture proposal  
+**Status:** In implementation  
 **Target branch:** `feature/stage-5-agent-orchestration`  
 **Baseline:** `main` at `ab99abf6fd588089c38897af8c45ce6d3c01c2e7`
+
+## Implementation status
+
+- **Slice 1 — durable run persistence:** implemented; locally verified on December 1, 2026. The `agent_runs` migration is applied on the developer's local database and lifecycle/repository tests passed.
+- **Slice 2 — queue and worker foundation:** implementation is in progress on the feature branch. It adds PostgreSQL `FOR UPDATE SKIP LOCKED` claiming, bounded attempt counts, expiring leases, lease fencing tokens, heartbeat renewal, retry release, and an injectable asynchronous worker. Local verification is pending.
+- **Not implemented yet:** the LangGraph sales workflow, evidence/opportunity validators, API endpoints, dashboard controls, and end-to-end integration.
+
+Do not treat Stage 5 as complete until all acceptance criteria below are implemented and locally verified.
 
 ## 1. Goal
 
@@ -137,7 +145,7 @@ Use PostgreSQL as the initial queue to avoid adding Redis/Celery infrastructure 
 - Claim queued work in a short transaction using row locking and `FOR UPDATE SKIP LOCKED`.
 - Commit the claim and lease before running LLM calls; never hold a DB transaction open across network calls.
 - Update step/result checkpoints in short transactions.
-- Recover expired leases and retry only within a configured attempt limit.
+- Recover expired leases and retry only within a configured attempt limit. A worker must present its current lease token to renew, complete, or release a claim; stale workers cannot overwrite a newer attempt.
 - Make each step safe to retry; use run/step identifiers to avoid duplicate artifacts.
 - On exhausted retries, mark the run failed with a safe error code and retain diagnostic details only in server logs.
 - Run the worker as a separate process/container from FastAPI so API restarts do not silently discard queued work.
