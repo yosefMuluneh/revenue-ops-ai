@@ -61,6 +61,45 @@ class AgentGenerationServiceTests(IsolatedAsyncioTestCase):
             {"type": "json_object"},
         )
 
+    async def test_excludes_stale_financial_and_strategy_sources_before_generation(self):
+        stale = {
+            **self.source,
+            "source_id": "S02",
+            "title": "Old partnership",
+            "snippet": "Example Corp announced an old partnership.",
+            "published_at": "Jan 1, 2020",
+        }
+        self.set_response({"opportunities": []})
+
+        await self.service.generate_opportunities(
+            self.lead, [self.source, stale]
+        )
+
+        prompt = self.create.await_args.kwargs["messages"][0]["content"]
+        self.assertIn('"source_id": "S01"', prompt)
+        self.assertNotIn('"source_id": "S02"', prompt)
+
+    async def test_returns_no_opportunities_without_calling_model_when_all_sources_are_stale(self):
+        stale = {
+            **self.source,
+            "published_at": "Jan 1, 2020",
+        }
+
+        result = await self.service.generate_opportunities(self.lead, [stale])
+
+        self.assertEqual(result, [])
+        self.create.assert_not_awaited()
+
+    async def test_opportunity_prompt_requires_explicit_financial_reporting_period(self):
+        self.set_response({"opportunities": []})
+
+        await self.service.generate_opportunities(self.lead, [self.source])
+
+        prompt = self.create.await_args.kwargs["messages"][0]["content"]
+        self.assertIn("exact quarter or fiscal/calendar year", prompt)
+        self.assertIn('"in the quarter"', prompt)
+        self.assertIn("last 365 days", prompt)
+
     async def test_rejects_more_than_three_opportunities(self):
         self.set_response({"opportunities": [{}, {}, {}, {}]})
 
