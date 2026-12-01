@@ -30,6 +30,7 @@ class ExpectedFact:
     fact_id: str
     section: str
     required_terms: tuple[str, ...]
+    source_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -79,8 +80,16 @@ def _parse_report(markdown: str) -> list[_ReportClaim]:
     return claims
 
 
-def _normalized_terms(text: str) -> set[str]:
-    return {term for term in re.findall(r"[a-z0-9]+", text.casefold())}
+def _normalized_terms(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", text.casefold())
+
+
+def _contains_phrase(text: str, phrase: str) -> bool:
+    tokens = _normalized_terms(text)
+    required = _normalized_terms(phrase)
+    if not required or len(required) > len(tokens):
+        return False
+    return any(tokens[index:index + len(required)] == required for index in range(len(tokens) - len(required) + 1))
 
 
 def evaluate_research_result(
@@ -106,17 +115,32 @@ def evaluate_research_result(
                 continue
             if allowed_categories is not None and source.category not in allowed_categories:
                 continue
-            if ResearchService._claim_source_supports(claim.text, source):
-                grounded_claim_count += 1
-                break
+            if not ResearchService._claim_source_supports(claim.text, source):
+                continue
+            if claim.section == "Financial & News Triggers":
+                if ResearchService._is_stale_publication(source):
+                    continue
+                if not ResearchService._claim_reporting_period_is_supported(claim.text, source):
+                    continue
+            elif claim.section == "Strategic Shifts":
+                if ResearchService._is_stale_publication(source):
+                    continue
+                if not ResearchService._claim_status_matches_source(claim.text, source):
+                    continue
+                if ResearchService._is_stale_acquisition_claim(claim.text, source):
+                    continue
+                if not ResearchService._is_material_strategic_signal(claim.text, source):
+                    continue
+            grounded_claim_count += 1
+            break
 
     facts = tuple(expected_facts)
     matched_fact_count = 0
     for fact in facts:
-        required = set().union(*(_normalized_terms(term) for term in fact.required_terms))
         if any(
             claim.section == fact.section
-            and required.issubset(_normalized_terms(claim.text))
+            and all(_contains_phrase(claim.text, term) for term in fact.required_terms)
+            and (not fact.source_ids or set(fact.source_ids).issubset(claim.source_ids))
             for claim in claims
         ):
             matched_fact_count += 1
