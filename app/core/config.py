@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,20 @@ class Settings(BaseSettings):
     RESEARCH_TIMEOUT_SECONDS: float = 10.0
     RESEARCH_MAX_RETRIES: int = 2
     RESEARCH_RETRY_BASE_DELAY: float = 0.5
+
+    # LangSmith observability is explicitly opt-in.
+    LANGSMITH_TRACING_ENABLED: bool = False
+    LANGSMITH_API_KEY: str | None = None
+    LANGSMITH_PROJECT: str = "revops-ai"
+
+    @model_validator(mode="after")
+    def validate_langsmith_configuration(self):
+        if self.LANGSMITH_TRACING_ENABLED and not self.LANGSMITH_API_KEY:
+            raise ValueError(
+                "LANGSMITH_API_KEY is required when "
+                "LANGSMITH_TRACING_ENABLED=true"
+            )
+        return self
 
     model_config = SettingsConfigDict(
         env_file=".env",
