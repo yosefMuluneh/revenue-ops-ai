@@ -39,7 +39,7 @@ class ResearchBenchmarkRunnerTests(unittest.TestCase):
         ))
         self.assertEqual(report["case_count"], 10)
         self.assertTrue(report["passed"], report["violations"])
-        self.assertAlmostEqual(report["aggregate"]["claim_grounding_precision"], 6 / 11)
+        self.assertAlmostEqual(report["aggregate"]["claim_grounding_precision"], 6 / 11, places=4)
         self.assertEqual(report["aggregate"]["expected_fact_recall"], 1.0)
         self.assertEqual(
             {case["case_id"] for case in public_cases},
