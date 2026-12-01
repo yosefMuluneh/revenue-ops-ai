@@ -40,7 +40,47 @@ def _normalize_sources(
     return by_id, errors
 
 
+def _financial_amounts(text: str) -> set[tuple[str, Any]]:
+    """Extract currency amounts with equivalent written and abbreviated scales."""
+    from decimal import Decimal
+
+    scales = {
+        "k": Decimal("1000"),
+        "thousand": Decimal("1000"),
+        "m": Decimal("1000000"),
+        "mn": Decimal("1000000"),
+        "million": Decimal("1000000"),
+        "bn": Decimal("1000000000"),
+        "billion": Decimal("1000000000"),
+        "tn": Decimal("1000000000000"),
+        "trillion": Decimal("1000000000000"),
+    }
+    pattern = re.compile(
+        r"(?<![a-z0-9])(?P<currency>[$€£])?\\s*"
+        r"(?P<value>\\d[\\d,]*(?:\\.\\d+)?)\\s*"
+        r"(?P<unit>trillion|billion|million|thousand|tn|bn|mn|m|k)\\b",
+        re.IGNORECASE,
+    )
+    return {
+        (
+            (match.group("currency") or "").upper(),
+            Decimal(match.group("value").replace(",", "")) *
+            scales[match.group("unit").lower()],
+        )
+        for match in pattern.finditer(text)
+    }
+
+
 def _source_supports_claim(statement: str, source: ResearchSource) -> bool:
+    # Search snippets commonly abbreviate financial scales (for example, "$1bn")
+    # while a model may expand them ("$1 billion"). Compare canonical amounts
+    # before applying the existing lexical/numeric checks so equivalent formats
+    # match without treating different scales as interchangeable.
+    claim_amounts = _financial_amounts(statement)
+    evidence_amounts = _financial_amounts(source.snippet)
+    if claim_amounts and not claim_amounts.issubset(evidence_amounts):
+        return False
+
     if not ResearchService._claim_source_supports(statement, source):
         return False
 
