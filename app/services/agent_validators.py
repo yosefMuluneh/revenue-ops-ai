@@ -81,7 +81,18 @@ def _source_supports_claim(statement: str, source: ResearchSource) -> bool:
     if claim_amounts and not claim_amounts.issubset(evidence_amounts):
         return False
 
-    if not ResearchService._claim_source_supports(statement, source):
+    expanded_snippet = re.sub(
+        r"(?<=\\d)\\s*(bn|mn|tn)\\b",
+        lambda match: {
+            "bn": "billion",
+            "mn": "million",
+            "tn": "trillion",
+        }[match.group(1).lower()],
+        source.snippet,
+        flags=re.IGNORECASE,
+    )
+    matching_source = source.model_copy(update={"snippet": expanded_snippet})
+    if not ResearchService._claim_source_supports(statement, matching_source):
         return False
 
     # The research service's general-purpose lexical threshold is intentionally
@@ -93,7 +104,7 @@ def _source_supports_claim(statement: str, source: ResearchSource) -> bool:
         if len(term) > 2 and term not in CLAIM_STOP_WORDS
     }
     evidence_terms = {
-        term for term in re.findall(r"[a-z0-9]+", source.snippet.casefold())
+        term for term in re.findall(r"[a-z0-9]+", matching_source.snippet.casefold())
         if len(term) > 2 and term not in CLAIM_STOP_WORDS
     }
     overlap = len(claim_terms & evidence_terms)
