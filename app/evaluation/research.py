@@ -122,6 +122,8 @@ def evaluate_research_result(
                     continue
                 if not ResearchService._claim_reporting_period_is_supported(claim.text, source):
                     continue
+                if ResearchService._is_valuation_commentary(claim.text, source):
+                    continue
             elif claim.section == "Strategic Shifts":
                 if ResearchService._is_stale_publication(source):
                     continue
@@ -130,6 +132,20 @@ def evaluate_research_result(
                 if ResearchService._is_stale_acquisition_claim(claim.text, source):
                     continue
                 if not ResearchService._is_material_strategic_signal(claim.text, source):
+                    continue
+            elif claim.section == "Personalization Hooks":
+                leadership_terms = {
+                    "ceo", "chief", "executive", "chairman", "chairwoman",
+                    "chair", "president", "cfo", "cto", "coo", "founder",
+                    "vice", "officer",
+                }
+                claim_terms = set(re.findall(r"[a-z]+", claim.text.casefold()))
+                if not claim_terms.intersection(leadership_terms):
+                    continue
+                if (
+                    not source.published_at
+                    and not ResearchService._is_current_official_leadership_source(source)
+                ):
                     continue
             grounded_claim_count += 1
             break
