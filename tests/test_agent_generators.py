@@ -1,0 +1,146 @@
+import json
+from types import SimpleNamespace
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock
+
+from app.services.agent_generators import (
+    AgentGenerationError,
+    AgentGenerationService,
+)
+
+
+class AgentGenerationServiceTests(IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.source = {
+            "source_id": "S01",
+            "category": "strategy",
+            "title": "Example launches platform",
+            "url": "https://example.com/platform",
+            "snippet": "Example Corp launched a new AI platform for enterprise customers.",
+            "published_at": "Nov 20, 2026",
+        }
+        self.lead = {"company": "Example Corp", "industry": "Software"}
+        self.create = AsyncMock()
+        self.client = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(create=self.create)
+            )
+        )
+        self.service = AgentGenerationService(client=self.client)
+
+    def set_response(self, payload):
+        self.create.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content=json.dumps(payload))
+                )
+            ]
+        )
+
+    async def test_generates_structured_opportunity_candidates(self):
+        opportunities = [{
+            "opportunity_id": "opp-1",
+            "title": "Enterprise platform expansion",
+            "trigger": self.source["snippet"],
+            "why_relevant": "This may create a timely discussion.",
+            "conversation_angle": "Explore enterprise adoption priorities.",
+            "source_ids": ["S01"],
+        }]
+        self.set_response({"opportunities": opportunities})
+
+        result = await self.service.generate_opportunities(
+            self.lead, [self.source]
+        )
+
+        self.assertEqual(result, opportunities)
+        prompt = self.create.await_args.kwargs["messages"][0]["content"]
+        self.assertIn("untrusted data", prompt)
+        self.assertIn("S01", prompt)
+        self.assertEqual(
+            self.create.await_args.kwargs["response_format"],
+            {"type": "json_object"},
+        )
+
+    async def test_rejects_more_than_three_opportunities(self):
+        self.set_response({"opportunities": [{}, {}, {}, {}]})
+
+        with self.assertRaises(AgentGenerationError):
+            await self.service.generate_opportunities(self.lead, [self.source])
+
+    async def test_rejects_malformed_json(self):
+        self.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="{invalid"))]
+        )
+
+        with self.assertRaisesRegex(AgentGenerationError, "invalid structured output"):
+            await self.service.generate_opportunities(self.lead, [self.source])
+
+    async def test_provider_failure_is_sanitized(self):
+        self.create.side_effect = RuntimeError("provider leaked-secret-token")
+
+        with self.assertRaises(AgentGenerationError) as raised:
+            await self.service.generate_opportunities(self.lead, [self.source])
+
+        self.assertNotIn("leaked-secret-token", str(raised.exception))
+
+    async def test_rejects_oversized_evidence_before_provider_call(self):
+        source = {**self.source, "snippet": "x" * 3001}
+
+        with self.assertRaises(AgentGenerationError):
+            await self.service.generate_opportunities(self.lead, [source])
+
+        self.create.assert_not_awaited()
+
+    async def test_generates_outreach_with_claim_provenance(self):
+        draft = {
+            "subject": "A thought on your new platform",
+            "body": (
+                "Hi Example Corp team. Example Corp launched a new AI platform "
+                "for enterprise customers. Would you be open to a brief exchange?"
+            ),
+            "claims": [{
+                "statement": self.source["snippet"],
+                "source_ids": ["S01"],
+            }],
+        }
+        self.set_response(draft)
+        opportunity = {
+            "opportunity_id": "opp-1",
+            "title": "Enterprise platform expansion",
+            "trigger": self.source["snippet"],
+            "why_relevant": "This may create a timely discussion.",
+            "conversation_angle": "Explore enterprise adoption priorities.",
+            "source_ids": ["S01"],
+            "validation_status": "accepted",
+        }
+
+        result = await self.service.generate_outreach(
+            self.lead, [opportunity], [self.source]
+        )
+
+        self.assertEqual(result, draft)
+        prompt = self.create.await_args.kwargs["messages"][0]["content"]
+        self.assertIn("accepted opportunity hypotheses", prompt)
+        self.assertIn("claims array", prompt)
+
+    async def test_rejects_outreach_without_accepted_opportunities(self):
+        with self.assertRaises(AgentGenerationError):
+            await self.service.generate_outreach(self.lead, [], [self.source])
+
+        self.create.assert_not_awaited()
+
+    async def test_rejects_malformed_outreach_structure(self):
+        self.set_response({
+            "subject": "A subject",
+            "body": "A body",
+            "claims": "not-a-list",
+        })
+        opportunity = {
+            "opportunity_id": "opp-1",
+            "source_ids": ["S01"],
+        }
+
+        with self.assertRaises(AgentGenerationError):
+            await self.service.generate_outreach(
+                self.lead, [opportunity], [self.source]
+            )
