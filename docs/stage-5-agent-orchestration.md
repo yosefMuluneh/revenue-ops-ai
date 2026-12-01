@@ -10,8 +10,10 @@
 - **Slice 2 — queue and worker foundation:** implemented and locally verified on December 1, 2026. PostgreSQL `FOR UPDATE SKIP LOCKED` claiming, bounded attempts, expiring leases, fencing tokens, heartbeat renewal, retry release, and the injectable worker passed focused tests, the full suite, and the research benchmark. The lease-token migration is applied locally.
 - **Slice 3 — LangGraph workflow core:** implemented and locally verified on December 1, 2026. Six graph tests passed, covering the successful path, insufficient evidence, rejected opportunities, candidate limits, invalid drafts, and missing lead context.
 - **Slice 4 — deterministic evidence validators:** implemented and locally verified on December 1, 2026. Eight validator tests and the combined 14-test workflow/validator suite passed. The validators reuse the research service's conservative lexical, numeric, freshness, reporting-period, and event-status checks, with a stricter agent-specific lexical overlap threshold.
-- **Slice 5 — generation adapters:** side-effect-free LLM adapters for opportunity candidates and claim-attributed outreach drafts are implemented on the feature branch. They use the existing opt-in LangSmith privacy context, bounded source payloads, structured JSON output, and sanitized provider errors. Local verification is pending.
-- **Not implemented yet:** agent-run API endpoints, dashboard controls, worker-to-graph integration, and end-to-end integration.
+- **Slice 5 — generation adapters:** side-effect-free LLM adapters for opportunity candidates and claim-attributed outreach drafts are implemented and locally verified. Eight generator tests passed; the combined workflow/validator/generator suite passed 22 tests.
+- **Slice 6 — worker-to-graph integration:** implemented and locally verified. The handler composes the production generation adapters with deterministic validators, and `python -m app.workers` starts the standalone polling worker. The 29-test focused suite passed locally. This verifies unit-level wiring, not a live Groq/database execution.
+- **Slice 7 — agent-run API:** enqueue, paginated list, read, approve, and reject endpoints are implemented on the feature branch. They snapshot the existing lead research, support an `Idempotency-Key` header, and record decisions without sending email or mutating leads. API tests and local verification are pending.
+- **Not implemented yet:** dashboard review controls and full database-backed end-to-end integration.
 
 Do not treat Stage 5 as complete until all acceptance criteria below are implemented and locally verified.
 
@@ -166,6 +168,8 @@ All routes remain under `/api/v1`.
 | `POST /agent-runs/{run_id}/approve` | Approve a pending draft | Only valid from `awaiting_approval`; record decision; do not send |
 | `POST /agent-runs/{run_id}/reject` | Reject a pending draft | Only valid from `awaiting_approval`; record optional reason |
 | `GET /agent-runs?lead_id=...` | List runs for a lead | Return newest runs with bounded pagination |
+
+The current API accepts an optional `Idempotency-Key` header (or body `idempotency_key`); if both are supplied they must match. The run input snapshot contains the lead company, industry, research summary, and structured research sources as they existed when the request was accepted. List pagination defaults to 20 records and is capped at 100. The API is unauthenticated because the application has no authentication layer; approval is not an authorization boundary.
 
 Approval/rejection endpoints must enforce legal state transitions and be idempotent. Repeated approval, approval after rejection, or decisions on running/failed runs must return a conflict response rather than silently changing state.
 
