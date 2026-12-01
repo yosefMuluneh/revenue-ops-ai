@@ -54,6 +54,16 @@ class ResearchBenchmarkRunnerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate benchmark case_id"):
                 load_benchmark(path)
 
+    def test_empty_expected_fact_terms_are_rejected(self):
+        payload = load_benchmark(DEFAULT_DATASET)
+        payload["cases"][0]["expected_facts"][0]["required_terms"] = []
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "benchmark.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "requires non-empty string terms"):
+                load_benchmark(path)
+
     def test_empty_case_list_is_rejected(self):
         payload = load_benchmark(DEFAULT_DATASET)
         payload["cases"] = []
