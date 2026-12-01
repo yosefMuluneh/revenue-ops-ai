@@ -8,7 +8,6 @@ import json
 import logging
 from typing import Any
 
-from langsmith import traceable
 from langsmith.wrappers import wrap_openai
 from openai import AsyncOpenAI
 
@@ -100,7 +99,6 @@ class AgentGenerationService:
             )
             raise AgentGenerationError("The generation provider request failed.") from exc
 
-    @traceable(name="Generate Agent Opportunities", run_type="llm")
     async def generate_opportunities(
         self,
         lead: dict[str, Any],
@@ -166,7 +164,6 @@ Do not include Markdown or any additional keys.
             raise AgentGenerationError("The model returned a malformed opportunity.")
         return opportunities
 
-    @traceable(name="Generate Agent Outreach Draft", run_type="llm")
     async def generate_outreach(
         self,
         lead: dict[str, Any],
