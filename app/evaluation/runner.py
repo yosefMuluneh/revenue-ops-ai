@@ -37,8 +37,33 @@ def load_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
             raise ValueError(f"Benchmark case {case_id} requires a summary string.")
         if not isinstance(case.get("sources"), list):
             raise ValueError(f"Benchmark case {case_id} requires a sources array.")
-        if not isinstance(case.get("expected_facts", []), list):
+        facts = case.get("expected_facts", [])
+        if not isinstance(facts, list):
             raise ValueError(f"Benchmark case {case_id} expected_facts must be an array.")
+        fact_ids: set[str] = set()
+        valid_sections = {
+            "Financial & News Triggers",
+            "Strategic Shifts",
+            "Personalization Hooks",
+        }
+        for fact in facts:
+            if not isinstance(fact, dict):
+                raise ValueError(f"Benchmark case {case_id} facts must be objects.")
+            fact_id = fact.get("fact_id")
+            if not isinstance(fact_id, str) or not fact_id.strip():
+                raise ValueError(f"Benchmark case {case_id} facts require fact_id.")
+            if fact_id in fact_ids:
+                raise ValueError(f"Duplicate expected fact ID in case {case_id}: {fact_id}")
+            fact_ids.add(fact_id)
+            if fact.get("section") not in valid_sections:
+                raise ValueError(f"Expected fact {fact_id} has an unsupported report section.")
+            terms = fact.get("required_terms")
+            if (
+                not isinstance(terms, list)
+                or not terms
+                or any(not isinstance(term, str) or not term.strip() for term in terms)
+            ):
+                raise ValueError(f"Expected fact {fact_id} requires non-empty string terms.")
     return payload
 
 
