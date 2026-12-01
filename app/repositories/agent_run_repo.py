@@ -1,7 +1,8 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
+from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +24,10 @@ class InvalidAgentRunTransitionError(AgentRunRepositoryError):
 
 class IdempotencyConflictError(AgentRunRepositoryError):
     pass
+
+
+class LostAgentRunLeaseError(AgentRunRepositoryError):
+    """Raised when a worker attempts to mutate a run after losing its lease."""
 
 
 _ALLOWED_TRANSITIONS: dict[AgentRunStatus, set[AgentRunStatus]] = {
@@ -82,6 +87,11 @@ class AgentRunRepository:
         different lead is a conflict; reusing it for the same lead returns the
         original run without changing its evidence snapshot.
         """
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
+        if idempotency_key is not None and not idempotency_key.strip():
+            raise ValueError("idempotency_key cannot be blank")
+
         if idempotency_key:
             existing = await self.get_by_idempotency_key(idempotency_key)
             if existing is not None:
@@ -114,6 +124,192 @@ class AgentRunRepository:
             raise
         await self.session.refresh(run)
         return run, True
+
+    async def claim_next_run(
+        self,
+        *,
+        lease_seconds: int = 120,
+    ) -> tuple[AgentRun, str] | None:
+        """Atomically claim one queued or lease-expired run.
+
+        PostgreSQL row locks with SKIP LOCKED allow multiple workers to poll
+        without claiming the same row. The returned token fences off workers
+        whose lease expires and is subsequently reclaimed by another worker.
+        """
+        if lease_seconds < 1:
+            raise ValueError("lease_seconds must be at least 1")
+
+        now = datetime.now(timezone.utc)
+        lease_token = str(uuid4())
+        try:
+            # Exhausted runs whose workers disappeared are finalized safely.
+            exhausted_query = (
+                select(AgentRun)
+                .where(
+                    AgentRun.status == AgentRunStatus.RUNNING.value,
+                    AgentRun.lease_expires_at <= now,
+                    AgentRun.attempt_count >= AgentRun.max_attempts,
+                )
+                .order_by(AgentRun.lease_expires_at)
+                .with_for_update(skip_locked=True)
+                .limit(50)
+            )
+            exhausted = (
+                await self.session.execute(exhausted_query)
+            ).scalars().all()
+            for record in exhausted:
+                record.status = AgentRunStatus.FAILED.value
+                record.current_step = "worker_lease_expired"
+                record.error_code = "worker_lease_expired"
+                record.error_message = (
+                    "The worker lease expired after the maximum number of attempts."
+                )
+                record.completed_at = now
+                record.updated_at = now
+                record.lease_expires_at = None
+                record.lease_token = None
+
+            candidate_query = (
+                select(AgentRun)
+                .where(
+                    or_(
+                        AgentRun.status == AgentRunStatus.QUEUED.value,
+                        and_(
+                            AgentRun.status == AgentRunStatus.RUNNING.value,
+                            AgentRun.lease_expires_at <= now,
+                            AgentRun.attempt_count < AgentRun.max_attempts,
+                        ),
+                    )
+                )
+                .order_by(AgentRun.created_at, AgentRun.id)
+                .with_for_update(skip_locked=True)
+                .limit(1)
+            )
+            record = (
+                await self.session.execute(candidate_query)
+            ).scalar_one_or_none()
+
+            if record is not None:
+                record.status = AgentRunStatus.RUNNING.value
+                record.attempt_count += 1
+                record.started_at = record.started_at or now
+                record.updated_at = now
+                record.current_step = "claimed"
+                record.lease_expires_at = now + timedelta(seconds=lease_seconds)
+                record.lease_token = lease_token
+                record.error_code = None
+                record.error_message = None
+
+            await self.session.commit()
+            if record is None:
+                return None
+            return record, lease_token
+        except Exception:
+            await self.session.rollback()
+            raise
+
+    async def renew_lease(
+        self,
+        run_id: str,
+        lease_token: str,
+        *,
+        lease_seconds: int = 120,
+    ) -> bool:
+        """Extend a still-active lease only when the caller owns its token."""
+        if lease_seconds < 1:
+            raise ValueError("lease_seconds must be at least 1")
+        now = datetime.now(timezone.utc)
+        statement = (
+            update(AgentRun)
+            .where(
+                AgentRun.id == run_id,
+                AgentRun.status == AgentRunStatus.RUNNING.value,
+                AgentRun.lease_token == lease_token,
+                AgentRun.lease_expires_at > now,
+            )
+            .values(
+                lease_expires_at=now + timedelta(seconds=lease_seconds),
+                updated_at=now,
+            )
+        )
+        result = await self.session.execute(statement)
+        await self.session.commit()
+        return result.rowcount == 1
+
+    async def complete_claimed_run(
+        self,
+        run_id: str,
+        lease_token: str,
+        *,
+        result: dict[str, Any],
+    ) -> bool:
+        """Persist a successful worker result if its lease is still valid."""
+        now = datetime.now(timezone.utc)
+        statement = (
+            update(AgentRun)
+            .where(
+                AgentRun.id == run_id,
+                AgentRun.status == AgentRunStatus.RUNNING.value,
+                AgentRun.lease_token == lease_token,
+                AgentRun.lease_expires_at > now,
+            )
+            .values(
+                status=AgentRunStatus.AWAITING_APPROVAL.value,
+                current_step="persist_result",
+                result=result,
+                completed_at=now,
+                updated_at=now,
+                lease_expires_at=None,
+                lease_token=None,
+                error_code=None,
+                error_message=None,
+            )
+        )
+        response = await self.session.execute(statement)
+        await self.session.commit()
+        return response.rowcount == 1
+
+    async def release_claimed_run(
+        self,
+        run_id: str,
+        lease_token: str,
+        *,
+        error_code: str,
+        safe_error_message: str,
+    ) -> bool:
+        """Release a failed attempt for retry, or fail after attempts are spent."""
+        now = datetime.now(timezone.utc)
+        query = (
+            select(AgentRun)
+            .where(
+                AgentRun.id == run_id,
+                AgentRun.status == AgentRunStatus.RUNNING.value,
+                AgentRun.lease_token == lease_token,
+                AgentRun.lease_expires_at > now,
+            )
+            .with_for_update()
+        )
+        record = (await self.session.execute(query)).scalar_one_or_none()
+        if record is None:
+            await self.session.rollback()
+            return False
+
+        record.error_code = error_code
+        record.error_message = safe_error_message
+        record.updated_at = now
+        record.lease_token = None
+        if record.attempt_count >= record.max_attempts:
+            record.status = AgentRunStatus.FAILED.value
+            record.current_step = "failed"
+            record.completed_at = now
+            record.lease_expires_at = None
+        else:
+            # Keep status=running; the expired lease makes it eligible to retry.
+            record.current_step = "retry_pending"
+            record.lease_expires_at = now
+
+        await self.session.commit()
+        return True
 
     async def transition(
         self,
@@ -174,6 +370,7 @@ class AgentRunRepository:
 
         if target != AgentRunStatus.RUNNING:
             record.lease_expires_at = None
+            record.lease_token = None
 
         await self.session.commit()
         await self.session.refresh(record)
