@@ -24,6 +24,7 @@ class ResearchBenchmarkRunnerTests(unittest.TestCase):
         payload = load_benchmark(DEFAULT_DATASET)
         payload["thresholds"] = {"citation_coverage": 1.0}
         payload["cases"][0]["summary"] = payload["cases"][0]["summary"].replace("[S01]", "")
+        payload["cases"][0]["expected_metrics"] = {}
 
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "benchmark.json"
