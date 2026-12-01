@@ -1,11 +1,11 @@
 {
-  "version": "1.0.0",
-  "description": "Synthetic, deterministic regression cases for evidence-grounded company research.",
+  "version": "1.1.0",
+  "description": "Synthetic deterministic regression fixtures, including adversarial evidence-grounding cases.",
   "thresholds": {
-    "citation_coverage": 1.0,
-    "citation_validity": 1.0,
-    "claim_grounding_precision": 1.0,
-    "expected_fact_recall": 1.0
+    "citation_coverage": 1,
+    "citation_validity": 1,
+    "claim_grounding_precision": 0.375,
+    "expected_fact_recall": 1
   },
   "cases": [
     {
@@ -35,21 +35,180 @@
         {
           "fact_id": "acme-q1-revenue",
           "section": "Financial & News Triggers",
-          "required_terms": ["Acme", "revenue", "20 million", "Q1 FY2026"]
+          "required_terms": [
+            "Acme",
+            "revenue",
+            "20 million",
+            "Q1 FY2026"
+          ],
+          "source_ids": [
+            "S01"
+          ]
         },
         {
           "fact_id": "acme-beta-partnership",
           "section": "Strategic Shifts",
-          "required_terms": ["Acme", "partnership", "Beta"]
+          "required_terms": [
+            "Acme",
+            "partnership",
+            "Beta"
+          ],
+          "source_ids": [
+            "S02"
+          ]
         }
-      ]
+      ],
+      "expected_metrics": {
+        "claim_count": 2,
+        "grounded_claim_count": 2,
+        "matched_fact_count": 2
+      }
     },
     {
       "case_id": "insufficient-evidence",
       "summary": "### Financial & News Triggers\n- Insufficient evidence in the retrieved snippets.\n\n### Strategic Shifts\n- Insufficient evidence in the retrieved snippets.\n\n### Personalization Hooks\n- Insufficient evidence in the retrieved snippets.\n",
       "sources": [],
       "expected_facts": [],
-      "expect_insufficient_evidence": true
+      "expect_insufficient_evidence": true,
+      "expected_metrics": {
+        "claim_count": 0,
+        "grounded_claim_count": 0
+      }
+    },
+    {
+      "case_id": "supported-paraphrase",
+      "summary": "### Financial & News Triggers\n- Acme recorded revenue of $20 million for Q1 FY2026. [S03]\n",
+      "sources": [
+        {
+          "source_id": "S03",
+          "category": "financials",
+          "title": "Acme quarterly results",
+          "url": "https://example.com/acme-q1-paraphrase",
+          "snippet": "Acme's Q1 FY2026 revenue reached $20 million.",
+          "published_at": "Nov 28, 2026",
+          "retrieved_at": "2026-12-01T00:00:00Z"
+        }
+      ],
+      "expected_facts": [
+        {
+          "fact_id": "paraphrased-q1-revenue",
+          "section": "Financial & News Triggers",
+          "required_terms": [
+            "Acme",
+            "revenue",
+            "20 million",
+            "Q1 FY2026"
+          ],
+          "source_ids": [
+            "S03"
+          ]
+        }
+      ],
+      "expected_metrics": {
+        "claim_count": 1,
+        "grounded_claim_count": 1,
+        "matched_fact_count": 1
+      }
+    },
+    {
+      "case_id": "unsupported-financial-amount",
+      "summary": "### Financial & News Triggers\n- Acme reported revenue of $25 million in Q1 FY2026. [S04]\n",
+      "sources": [
+        {
+          "source_id": "S04",
+          "category": "financials",
+          "title": "Acme Q1 FY2026 results",
+          "url": "https://example.com/acme-wrong-amount",
+          "snippet": "Acme reported revenue of $20 million in Q1 FY2026.",
+          "published_at": "Nov 20, 2026",
+          "retrieved_at": "2026-12-01T00:00:00Z"
+        }
+      ],
+      "expected_facts": [],
+      "expected_metrics": {
+        "claim_count": 1,
+        "grounded_claim_count": 0
+      }
+    },
+    {
+      "case_id": "incorrect-financial-period",
+      "summary": "### Financial & News Triggers\n- Acme reported revenue of $20 million in Q2 FY2026. [S05]\n",
+      "sources": [
+        {
+          "source_id": "S05",
+          "category": "financials",
+          "title": "Acme Q1 FY2026 results",
+          "url": "https://example.com/acme-wrong-period",
+          "snippet": "Acme reported revenue of $20 million in Q1 FY2026.",
+          "published_at": "Nov 20, 2026",
+          "retrieved_at": "2026-12-01T00:00:00Z"
+        }
+      ],
+      "expected_facts": [],
+      "expected_metrics": {
+        "claim_count": 1,
+        "grounded_claim_count": 0
+      }
+    },
+    {
+      "case_id": "future-commitment-misrepresented-as-complete",
+      "summary": "### Strategic Shifts\n- Acme launched a cloud product with Beta in 2027. [S06]\n",
+      "sources": [
+        {
+          "source_id": "S06",
+          "category": "strategy",
+          "title": "Acme announces planned cloud launch",
+          "url": "https://example.com/acme-future-launch",
+          "snippet": "Acme will launch a cloud product with Beta in 2027.",
+          "published_at": "Nov 27, 2026",
+          "retrieved_at": "2026-12-01T00:00:00Z"
+        }
+      ],
+      "expected_facts": [],
+      "expected_metrics": {
+        "claim_count": 1,
+        "grounded_claim_count": 0
+      }
+    },
+    {
+      "case_id": "stale-strategic-announcement",
+      "summary": "### Strategic Shifts\n- Acme launched a cloud product with Beta in 2024. [S07]\n",
+      "sources": [
+        {
+          "source_id": "S07",
+          "category": "strategy",
+          "title": "Acme historical cloud launch",
+          "url": "https://example.com/acme-old-launch",
+          "snippet": "Acme launched a cloud product with Beta in 2024.",
+          "published_at": "Jan 10, 2024",
+          "retrieved_at": "2026-12-01T00:00:00Z"
+        }
+      ],
+      "expected_facts": [],
+      "expected_metrics": {
+        "claim_count": 1,
+        "grounded_claim_count": 0
+      }
+    },
+    {
+      "case_id": "wrong-category-citation",
+      "summary": "### Financial & News Triggers\n- Acme reported revenue of $20 million in Q1 FY2026. [S08]\n",
+      "sources": [
+        {
+          "source_id": "S08",
+          "category": "strategy",
+          "title": "Acme financial results",
+          "url": "https://example.com/acme-wrong-category",
+          "snippet": "Acme reported revenue of $20 million in Q1 FY2026.",
+          "published_at": "Nov 20, 2026",
+          "retrieved_at": "2026-12-01T00:00:00Z"
+        }
+      ],
+      "expected_facts": [],
+      "expected_metrics": {
+        "claim_count": 1,
+        "grounded_claim_count": 0
+      }
     }
   ]
 }
