@@ -82,7 +82,7 @@ def _source_supports_claim(statement: str, source: ResearchSource) -> bool:
         return False
 
     expanded_snippet = re.sub(
-        r"(?<=\\d)\\s*(bn|mn|tn)\\b",
+        r"(?<=\d)\s*(bn|mn|tn)\b",
         lambda match: {
             "bn": "billion",
             "mn": "million",
