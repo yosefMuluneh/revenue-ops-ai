@@ -64,6 +64,18 @@ def load_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
                 or any(not isinstance(term, str) or not term.strip() for term in terms)
             ):
                 raise ValueError(f"Expected fact {fact_id} requires non-empty string terms.")
+            source_ids = fact.get("source_ids", [])
+            if not isinstance(source_ids, list) or any(
+                not isinstance(source_id, str) or not source_id.strip()
+                for source_id in source_ids
+            ):
+                raise ValueError(f"Expected fact {fact_id} source_ids must be an array of non-empty strings.")
+            available_source_ids = {
+                source.get("source_id") for source in case["sources"]
+                if isinstance(source, dict) and source.get("source_id")
+            }
+            if not set(source_ids).issubset(available_source_ids):
+                raise ValueError(f"Expected fact {fact_id} references an unknown source ID.")
     return payload
 
 
@@ -113,6 +125,33 @@ def run_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
             totals["matched_fact_count"] / totals["expected_fact_count"], 4
         ) if totals["expected_fact_count"] else 1.0,
     }
+    # Adversarial cases carry explicit expected outcomes. These assertions test
+    # the evaluator itself and are independent of aggregate score thresholds.
+    expected_metric_names = {
+        "claim_count", "cited_claim_count", "citation_count",
+        "valid_citation_count", "grounded_claim_count",
+        "expected_fact_count", "matched_fact_count",
+        "citation_coverage", "citation_validity",
+        "claim_grounding_precision", "expected_fact_recall",
+    }
+    for case, item in zip(dataset["cases"], results):
+        expected = case.get("expected_metrics", {})
+        if not isinstance(expected, dict):
+            raise ValueError(f"Expected metrics for case {case['case_id']} must be an object.")
+        for metric_name, expected_value in expected.items():
+            if metric_name not in expected_metric_names:
+                raise ValueError(f"Unknown expected metric for case {case['case_id']}: {metric_name}")
+            if not isinstance(expected_value, (int, float)) or isinstance(expected_value, bool):
+                raise ValueError(f"Expected metric {metric_name} for case {case['case_id']} must be numeric.")
+            actual_value = item[metric_name]
+            if actual_value != expected_value:
+                violations.append({
+                    "case_id": case["case_id"],
+                    "metric": metric_name,
+                    "expected": expected_value,
+                    "actual": actual_value,
+                })
+
     thresholds = dataset.get("thresholds", {})
     if not isinstance(thresholds, dict):
         raise ValueError("Benchmark thresholds must be an object.")
