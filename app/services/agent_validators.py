@@ -56,9 +56,9 @@ def _financial_amounts(text: str) -> set[tuple[str, Any]]:
         "trillion": Decimal("1000000000000"),
     }
     pattern = re.compile(
-        r"(?<![a-z0-9])(?P<currency>[$€£])?\\s*"
-        r"(?P<value>\\d[\\d,]*(?:\\.\\d+)?)\\s*"
-        r"(?P<unit>trillion|billion|million|thousand|tn|bn|mn|m|k)\\b",
+        r"(?<![a-z0-9])(?P<currency>[$€£])?\s*"
+        r"(?P<value>\d[\d,]*(?:\.\d+)?)\s*"
+        r"(?P<unit>trillion|billion|million|thousand|tn|bn|mn|m|k)\b",
         re.IGNORECASE,
     )
     return {
