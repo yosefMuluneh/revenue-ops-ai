@@ -10,13 +10,13 @@ class ResearchBenchmarkRunnerTests(unittest.TestCase):
     def test_versioned_benchmark_passes_all_regression_thresholds(self):
         report = run_benchmark()
 
-        self.assertEqual(report["dataset_version"], "1.0.0")
-        self.assertEqual(report["case_count"], 2)
+        self.assertEqual(report["dataset_version"], "1.1.0")
+        self.assertEqual(report["case_count"], 8)
         self.assertTrue(report["passed"])
         self.assertEqual(report["violations"], [])
         self.assertEqual(report["aggregate"]["citation_coverage"], 1.0)
         self.assertEqual(report["aggregate"]["citation_validity"], 1.0)
-        self.assertEqual(report["aggregate"]["claim_grounding_precision"], 1.0)
+        self.assertEqual(report["aggregate"]["claim_grounding_precision"], 0.375)
         self.assertEqual(report["aggregate"]["expected_fact_recall"], 1.0)
         self.assertTrue(report["cases"][1]["insufficient_evidence_correct"])
 
@@ -72,6 +72,44 @@ class ResearchBenchmarkRunnerTests(unittest.TestCase):
             path = Path(directory) / "benchmark.json"
             path.write_text(json.dumps(payload), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "at least one case"):
+                load_benchmark(path)
+
+
+    def test_adversarial_cases_match_their_expected_grounding_outcomes(self):
+        report = run_benchmark()
+
+        by_id = {case["case_id"]: case for case in report["cases"]}
+        self.assertEqual(by_id["supported-paraphrase"]["grounded_claim_count"], 1)
+        self.assertEqual(by_id["unsupported-financial-amount"]["grounded_claim_count"], 0)
+        self.assertEqual(by_id["incorrect-financial-period"]["grounded_claim_count"], 0)
+        self.assertEqual(by_id["future-commitment-misrepresented-as-complete"]["grounded_claim_count"], 0)
+        self.assertEqual(by_id["stale-strategic-announcement"]["grounded_claim_count"], 0)
+        self.assertEqual(by_id["wrong-category-citation"]["grounded_claim_count"], 0)
+
+    def test_expected_metric_regression_fails_benchmark(self):
+        payload = load_benchmark(DEFAULT_DATASET)
+        payload["cases"][0]["expected_metrics"]["grounded_claim_count"] = 99
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "benchmark.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            report = run_benchmark(path)
+
+        self.assertFalse(report["passed"])
+        self.assertTrue(any(
+            item.get("case_id") == "supported-financial-and-strategy"
+            and item.get("metric") == "grounded_claim_count"
+            for item in report["violations"]
+        ))
+
+    def test_expected_fact_cannot_reference_unknown_source(self):
+        payload = load_benchmark(DEFAULT_DATASET)
+        payload["cases"][0]["expected_facts"][0]["source_ids"] = ["S99"]
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "benchmark.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unknown source ID"):
                 load_benchmark(path)
 
 
