@@ -1,0 +1,117 @@
+"""Load and run a version-controlled research evaluation benchmark."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from app.evaluation.research import ExpectedFact, evaluate_research_result
+from app.schemas.research import CompanyResearchResult
+
+DEFAULT_DATASET = Path(__file__).resolve().parents[2] / "evals" / "research" / "benchmark.json"
+
+
+def load_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
+    """Load and minimally validate a benchmark dataset."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Unable to load evaluation dataset: {path}") from exc
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("cases"), list):
+        raise ValueError("Benchmark must be an object containing a cases array.")
+    if not payload["cases"]:
+        raise ValueError("Benchmark must contain at least one case.")
+
+    seen_ids: set[str] = set()
+    for case in payload["cases"]:
+        if not isinstance(case, dict):
+            raise ValueError("Each benchmark case must be an object.")
+        case_id = case.get("case_id")
+        if not isinstance(case_id, str) or not case_id.strip():
+            raise ValueError("Every benchmark case requires a non-empty case_id.")
+        if case_id in seen_ids:
+            raise ValueError(f"Duplicate benchmark case_id: {case_id}")
+        seen_ids.add(case_id)
+        if not isinstance(case.get("summary"), str):
+            raise ValueError(f"Benchmark case {case_id} requires a summary string.")
+        if not isinstance(case.get("sources"), list):
+            raise ValueError(f"Benchmark case {case_id} requires a sources array.")
+        if not isinstance(case.get("expected_facts", []), list):
+            raise ValueError(f"Benchmark case {case_id} expected_facts must be an array.")
+    return payload
+
+
+def run_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
+    """Evaluate all benchmark cases and report aggregate metrics and thresholds."""
+    dataset = load_benchmark(path)
+    results = []
+    for case in dataset["cases"]:
+        result = CompanyResearchResult(
+            summary=case["summary"],
+            sources=case["sources"],
+            query_results=[],
+        )
+        expected_facts = [
+            ExpectedFact(**fact) for fact in case.get("expected_facts", [])
+        ]
+        metrics = evaluate_research_result(
+            result,
+            case_id=case["case_id"],
+            expected_facts=expected_facts,
+            expect_insufficient_evidence=case.get(
+                "expect_insufficient_evidence", False
+            ),
+        )
+        results.append(metrics.to_dict())
+
+    metric_names = (
+        "citation_coverage",
+        "citation_validity",
+        "claim_grounding_precision",
+        "expected_fact_recall",
+    )
+    aggregate = {
+        name: round(
+            sum(item[name] for item in results) / len(results),
+            4,
+        )
+        for name in metric_names
+    }
+    thresholds = dataset.get("thresholds", {})
+    violations = []
+    for name, minimum in thresholds.items():
+        if name not in aggregate:
+            raise ValueError(f"Unknown benchmark threshold metric: {name}")
+        if aggregate[name] < float(minimum):
+            violations.append(
+                {
+                    "metric": name,
+                    "minimum": float(minimum),
+                    "actual": aggregate[name],
+                }
+            )
+
+    for item in results:
+        if (
+            item["insufficient_evidence_expected"]
+            and not item["insufficient_evidence_correct"]
+        ):
+            violations.append(
+                {
+                    "case_id": item["case_id"],
+                    "metric": "insufficient_evidence_correct",
+                    "minimum": True,
+                    "actual": False,
+                }
+            )
+
+    return {
+        "dataset_version": dataset.get("version", "unversioned"),
+        "case_count": len(results),
+        "aggregate": aggregate,
+        "cases": results,
+        "thresholds": thresholds,
+        "passed": not violations,
+        "violations": violations,
+    }
