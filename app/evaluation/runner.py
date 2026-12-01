@@ -90,7 +90,14 @@ def run_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
             query_results=[],
         )
         expected_facts = [
-            ExpectedFact(**fact) for fact in case.get("expected_facts", [])
+            ExpectedFact(
+                **{
+                    **fact,
+                    "required_terms": tuple(fact["required_terms"]),
+                    "source_ids": tuple(fact.get("source_ids", [])),
+                }
+            )
+            for fact in case.get("expected_facts", [])
         ]
         metrics = evaluate_research_result(
             result,
