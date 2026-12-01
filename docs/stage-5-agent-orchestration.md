@@ -7,8 +7,9 @@
 ## Implementation status
 
 - **Slice 1 — durable run persistence:** implemented; locally verified on December 1, 2026. The `agent_runs` migration is applied on the developer's local database and lifecycle/repository tests passed.
-- **Slice 2 — queue and worker foundation:** implementation is in progress on the feature branch. It adds PostgreSQL `FOR UPDATE SKIP LOCKED` claiming, bounded attempt counts, expiring leases, lease fencing tokens, heartbeat renewal, retry release, and an injectable asynchronous worker. Local verification is pending.
-- **Not implemented yet:** the LangGraph sales workflow, evidence/opportunity validators, API endpoints, dashboard controls, and end-to-end integration.
+- **Slice 2 — queue and worker foundation:** implemented and locally verified on December 1, 2026. PostgreSQL `FOR UPDATE SKIP LOCKED` claiming, bounded attempts, expiring leases, fencing tokens, heartbeat renewal, retry release, and the injectable worker passed focused tests, the full suite, and the research benchmark. The lease-token migration is applied locally.
+- **Slice 3 — LangGraph workflow core:** graph topology, typed serializable state, injected generation/validation contracts, bounded opportunity count, insufficient-evidence routing, and fake-collaborator tests are implemented on the feature branch. Local verification is pending.
+- **Not implemented yet:** production LLM adapters, deterministic opportunity/draft validators, API endpoints, dashboard controls, and end-to-end integration.
 
 Do not treat Stage 5 as complete until all acceptance criteria below are implemented and locally verified.
 
