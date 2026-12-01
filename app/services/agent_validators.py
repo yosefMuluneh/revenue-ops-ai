@@ -1,0 +1,222 @@
+"""Deterministic provenance checks for agent-generated opportunities and drafts.
+
+These checks deliberately reuse the research service's conservative evidence
+rules. They are guardrails, not a semantic-entailment model; human review remains
+required before any draft is approved.
+"""
+from datetime import datetime, timezone
+from typing import Any
+
+from pydantic import ValidationError
+
+from app.schemas.research import ResearchSource
+from app.services.researcher import ResearchService
+
+
+def _normalize_sources(
+    sources: list[dict[str, Any]],
+) -> tuple[dict[str, ResearchSource], list[str]]:
+    by_id: dict[str, ResearchSource] = {}
+    errors: list[str] = []
+    for index, record in enumerate(sources):
+        if not isinstance(record, dict):
+            errors.append(f"source_{index}_invalid_record")
+            continue
+        raw = dict(record)
+        raw.setdefault("retrieved_at", datetime.now(timezone.utc))
+        try:
+            source = ResearchSource.model_validate(raw)
+        except (ValidationError, TypeError, ValueError):
+            errors.append(f"source_{index}_invalid_schema")
+            continue
+        if not source.source_id or not source.source_id.strip():
+            errors.append(f"source_{index}_missing_id")
+            continue
+        if source.source_id in by_id:
+            errors.append(f"source_{index}_duplicate_id")
+            continue
+        by_id[source.source_id] = source
+    return by_id, errors
+
+
+def _source_supports_claim(statement: str, source: ResearchSource) -> bool:
+    if not ResearchService._claim_source_supports(statement, source):
+        return False
+    if source.category in {"financials", "strategy"}:
+        if ResearchService._is_stale_publication(source):
+            return False
+    if source.category == "financials":
+        if not ResearchService._claim_reporting_period_is_supported(statement, source):
+            return False
+        if ResearchService._is_valuation_commentary(statement, source):
+            return False
+    if source.category == "strategy":
+        if not ResearchService._claim_status_matches_source(statement, source):
+            return False
+        if not ResearchService._is_material_strategic_signal(statement, source):
+            return False
+        if ResearchService._is_stale_acquisition_claim(statement, source):
+            return False
+    return True
+
+
+def validate_opportunities(
+    candidates: list[dict[str, Any]],
+    sources: list[dict[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    """Accept only well-formed hypotheses with source-backed trigger statements."""
+    source_by_id, source_errors = _normalize_sources(sources)
+    accepted: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+
+    for index, candidate in enumerate(candidates):
+        reasons: list[str] = []
+        if not isinstance(candidate, dict):
+            rejected.append({
+                "candidate_index": index,
+                "reasons": ["invalid_candidate"],
+            })
+            continue
+
+        opportunity_id = candidate.get("opportunity_id")
+        title = candidate.get("title")
+        trigger = candidate.get("trigger")
+        why_relevant = candidate.get("why_relevant")
+        conversation_angle = candidate.get("conversation_angle")
+        source_ids = candidate.get("source_ids")
+
+        if not isinstance(opportunity_id, str) or not opportunity_id.strip():
+            reasons.append("missing_opportunity_id")
+        elif opportunity_id in seen_ids:
+            reasons.append("duplicate_opportunity_id")
+        else:
+            seen_ids.add(opportunity_id)
+
+        for field, value in (
+            ("title", title),
+            ("trigger", trigger),
+            ("why_relevant", why_relevant),
+            ("conversation_angle", conversation_angle),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                reasons.append(f"missing_{field}")
+        if isinstance(title, str) and len(title) > 160:
+            reasons.append("title_too_long")
+        if isinstance(trigger, str) and len(trigger) > 600:
+            reasons.append("trigger_too_long")
+        if isinstance(why_relevant, str) and len(why_relevant) > 600:
+            reasons.append("why_relevant_too_long")
+        if isinstance(conversation_angle, str) and len(conversation_angle) > 600:
+            reasons.append("conversation_angle_too_long")
+
+        if (
+            not isinstance(source_ids, list)
+            or not source_ids
+            or any(not isinstance(item, str) or not item.strip() for item in source_ids)
+            or len(set(source_ids)) != len(source_ids)
+        ):
+            reasons.append("invalid_source_ids")
+            source_ids = []
+
+        supporting_ids = []
+        if isinstance(trigger, str) and trigger.strip() and source_ids:
+            for source_id in source_ids:
+                source = source_by_id.get(source_id)
+                if source is None:
+                    reasons.append("unknown_source_id")
+                    continue
+                if _source_supports_claim(trigger, source):
+                    supporting_ids.append(source_id)
+                else:
+                    reasons.append("trigger_not_supported_by_source")
+
+        if source_errors:
+            reasons.extend(source_errors)
+        if not supporting_ids:
+            reasons.append("no_supporting_evidence")
+
+        if reasons:
+            rejected.append({
+                "opportunity_id": opportunity_id if isinstance(opportunity_id, str) else None,
+                "title": title if isinstance(title, str) else None,
+                "reasons": sorted(set(reasons)),
+            })
+            continue
+
+        accepted.append({
+            **candidate,
+            "source_ids": supporting_ids,
+            "validation_status": "accepted",
+        })
+
+    return {"accepted": accepted, "rejected": rejected}
+
+
+def validate_outreach_draft(
+    draft: dict[str, Any],
+    accepted_opportunities: list[dict[str, Any]],
+    sources: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Require explicit, source-grounded factual claims in a reviewable draft."""
+    findings: list[dict[str, str]] = []
+    if not isinstance(draft, dict):
+        return {"valid": False, "findings": [{"code": "invalid_draft"}]}
+
+    subject = draft.get("subject")
+    body = draft.get("body")
+    claims = draft.get("claims")
+    if not isinstance(subject, str) or not subject.strip() or len(subject) > 255:
+        findings.append({"code": "invalid_subject"})
+    if not isinstance(body, str) or not body.strip() or len(body) > 8000:
+        findings.append({"code": "invalid_body"})
+    if not isinstance(claims, list) or not claims:
+        findings.append({"code": "missing_claims"})
+        claims = []
+
+    allowed_source_ids = {
+        source_id
+        for opportunity in accepted_opportunities
+        for source_id in opportunity.get("source_ids", [])
+        if isinstance(source_id, str)
+    }
+    source_by_id, source_errors = _normalize_sources(sources)
+    if source_errors:
+        findings.append({"code": "invalid_evidence_snapshot"})
+
+    for index, claim in enumerate(claims):
+        if not isinstance(claim, dict):
+            findings.append({"code": f"claim_{index}_invalid"})
+            continue
+        statement = claim.get("statement")
+        source_ids = claim.get("source_ids")
+        if not isinstance(statement, str) or not statement.strip():
+            findings.append({"code": f"claim_{index}_missing_statement"})
+            continue
+        if not isinstance(body, str) or statement.casefold() not in body.casefold():
+            findings.append({"code": f"claim_{index}_not_in_body"})
+        if (
+            not isinstance(source_ids, list)
+            or not source_ids
+            or any(not isinstance(item, str) for item in source_ids)
+        ):
+            findings.append({"code": f"claim_{index}_invalid_source_ids"})
+            continue
+        if any(source_id not in allowed_source_ids for source_id in source_ids):
+            findings.append({"code": f"claim_{index}_source_not_from_accepted_opportunity"})
+            continue
+
+        supported = False
+        for source_id in source_ids:
+            source = source_by_id.get(source_id)
+            if source and _source_supports_claim(statement, source):
+                supported = True
+                break
+        if not supported:
+            findings.append({"code": f"claim_{index}_unsupported"})
+
+    return {
+        "valid": not findings,
+        "findings": findings,
+        "validated_claim_count": len(claims) if not findings else 0,
+    }
