@@ -26,8 +26,8 @@ evidence cases therefore do not inflate the averages.
 
 ## Run the version-controlled benchmarks
 
-From the repository root in Windows PowerShell, run the synthetic regression
-suite:
+From the repository root in Windows PowerShell, run the complete canonical
+regression benchmark:
 
 ```powershell
 uv run python -m app.evaluation
@@ -59,11 +59,13 @@ requires each configured phrase to appear contiguously in the report claim and
 the expected source IDs to be cited.
 
 Aggregate thresholds are configured on a 0–1 scale. The grounding-precision
-threshold of 0.375 reflects the deliberately mixed positive/adversarial
-fixture set; it is not a target for production research quality. The exact
-per-case expectations are the primary regression gates. Do not treat aggregate
-fixture scores as calibrated production metrics or lower thresholds simply to
-make a failing run pass.
+threshold of 0.5 is a regression floor for this combined fixture set, not a
+target for production research quality. The current aggregate is 6/11
+(approximately 0.545): three supported synthetic claims, three deliberately
+unsupported synthetic claims, and three supported public-source claims are
+grounded. The exact per-case expectations remain the primary regression
+gates. Do not treat aggregate fixture scores as calibrated production metrics
+or lower thresholds simply to make a failing run pass.
 
 ## Public-source cases
 
@@ -103,6 +105,6 @@ valid paraphrases and should be reviewed when benchmark cases are authored.
 
 The synthetic fixtures use controlled evidence and `example.com` URLs; they
 test deterministic failure modes without claiming to be externally verified
-company research. Public-source candidates improve provenance realism, but
-their normalized snippets and expected claims still require maintainer review.
-Human review remains necessary for semantic quality.
+company research. The public-source cases improve provenance realism and have
+been reviewed against their cited primary releases. Human review remains
+necessary when adding or revising cases and for evaluating semantic quality.
