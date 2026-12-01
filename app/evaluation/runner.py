@@ -125,6 +125,7 @@ def run_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
             totals["matched_fact_count"] / totals["expected_fact_count"], 4
         ) if totals["expected_fact_count"] else 1.0,
     }
+    violations = []
     # Adversarial cases carry explicit expected outcomes. These assertions test
     # the evaluator itself and are independent of aggregate score thresholds.
     expected_metric_names = {
@@ -164,7 +165,6 @@ def run_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
             raise ValueError(f"Threshold for {name} must be numeric.") from exc
         if not 0.0 <= numeric_minimum <= 1.0:
             raise ValueError(f"Threshold for {name} must be between 0 and 1.")
-    violations = []
     for name, minimum in thresholds.items():
         if aggregate[name] < float(minimum):
             violations.append(
