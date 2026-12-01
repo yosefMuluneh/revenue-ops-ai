@@ -25,6 +25,8 @@ Search requests use a configurable timeout and bounded exponential-backoff retri
 
 Dynamic research planning, iterative evidence sufficiency checks, claim-level citation validation, and privacy-conscious LangSmith observability are implemented. Stage 4 adds a versioned offline benchmark with adversarial synthetic fixtures and two human-reviewed public-source cases based on official Microsoft and NVIDIA investor-relations releases. The public-source cases retain source provenance and reviewer notes and are included in canonical benchmark version 1.2.0. Run the full benchmark with `uv run python -m app.evaluation`. See [Research evaluation](docs/research-evaluation.md) for metrics, benchmark format, usage, and limitations.
 
+Stage 5 is currently in the architecture/design phase. The [agent orchestration design](docs/stage-5-agent-orchestration.md) defines a persisted, evidence-grounded workflow that produces opportunity hypotheses and an outreach draft for explicit human review. It does not describe functionality that has been implemented yet.
+
 ## Requirements
 
 - Python 3.11+
