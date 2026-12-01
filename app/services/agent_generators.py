@@ -80,7 +80,8 @@ class AgentGenerationService:
             return False
 
         source_data = dict(record)
-        source_data.setdefault("retrieved_at", datetime.now(timezone.utc))
+        if not source_data.get("retrieved_at"):
+            source_data["retrieved_at"] = datetime.now(timezone.utc)
         try:
             source = ResearchSource.model_validate(source_data)
         except (ValidationError, TypeError, ValueError):
