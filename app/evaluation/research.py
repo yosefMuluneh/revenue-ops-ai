@@ -17,7 +17,6 @@ SECTION_CATEGORIES = {
     "Financial & News Triggers": {"financials"},
     "Strategic Shifts": {"strategy"},
     "Personalization Hooks": {"leadership"},
-    "Concise Summary": None,
 }
 HEADING_RE = re.compile(r"^###\\s+(.+?)\\s*$")
 CITATION_RE = re.compile(r"\\[(S\\d+)\\]")
@@ -114,7 +113,7 @@ def evaluate_research_result(
     facts = tuple(expected_facts)
     matched_fact_count = 0
     for fact in facts:
-        required = set(fact.required_terms)
+        required = set().union(*(_normalized_terms(term) for term in fact.required_terms))
         if any(
             claim.section == fact.section
             and required.issubset(_normalized_terms(claim.text))
