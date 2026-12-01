@@ -23,7 +23,7 @@ An AI-assisted revenue operations application for researching prospective compan
 
 Search requests use a configurable timeout and bounded exponential-backoff retries. Partial search failure is tolerated when at least one query returns usable evidence; complete search failure is reported as an upstream error.
 
-Dynamic research planning, iterative evidence sufficiency checks, claim-level citation validation, and privacy-conscious LangSmith observability are implemented. Stage 4 adds a versioned offline benchmark with adversarial fixtures for unsupported amounts, incorrect reporting periods, tense mismatches, stale evidence, and wrong-category citations. Per-case expected outcomes gate regressions in citation integrity, claim grounding, expected-fact recall, and insufficient-evidence behavior. Run it with `uv run python -m app.evaluation`. See [Research evaluation](docs/research-evaluation.md) for metrics, benchmark format, usage, and limitations.
+Dynamic research planning, iterative evidence sufficiency checks, claim-level citation validation, and privacy-conscious LangSmith observability are implemented. Stage 4 adds a versioned offline benchmark with adversarial synthetic fixtures and a separate public-source candidate dataset based on official Microsoft and NVIDIA investor-relations releases. The candidate cases include source provenance and reviewer notes and remain pending human sign-off. Run the synthetic benchmark with `uv run python -m app.evaluation` and the public-source candidates with `uv run python -m app.evaluation --dataset evals/research/public-source-candidates.json`. See [Research evaluation](docs/research-evaluation.md) for metrics, benchmark format, usage, and limitations.
 
 ## Requirements
 
@@ -117,7 +117,7 @@ The application does not create or mutate database tables during startup. Keep s
 |---|---:|---|
 | `DATABASE_URL` | Yes | Async SQLAlchemy PostgreSQL URL; use `postgresql+asyncpg://...` |
 | `GROQ_API_KEY` | Yes | LLM provider credential |
-| `SERPER_API_KEY` | Yes | Web search credential |
+| `SERPER_API_KEY` | Yes | Serper web search credential |
 | `MODEL_NAME` | No | Model identifier; defaults to `openai/gpt-oss-120b` |
 | `DB_ECHO` | No | Enable SQLAlchemy SQL logging; defaults to `false` |
 | `LOG_LEVEL` | No | Application log level; defaults to `INFO` |
