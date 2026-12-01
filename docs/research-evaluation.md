@@ -33,12 +33,6 @@ suite:
 uv run python -m app.evaluation
 ```
 
-Run the public-source candidate suite separately:
-
-```powershell
-uv run python -m app.evaluation --dataset evals/research/public-source-candidates.json
-```
-
 The command prints a JSON report containing per-case results, aggregate
 metrics, configured thresholds, and any violations. It exits with:
 
@@ -48,12 +42,15 @@ metrics, configured thresholds, and any violations. It exits with:
 
 ## Synthetic regression dataset
 
-The canonical dataset is `evals/research/benchmark.json` (version 1.1.0).
-It contains eight **synthetic regression fixtures**: supported financial and
-strategic claims, an insufficient-evidence case, a supported paraphrase, and
+The canonical dataset is `evals/research/benchmark.json` (version 1.2.0).
+It contains eight **synthetic regression fixtures** and two **human-reviewed
+public-source cases**. The synthetic cases cover supported financial and
+strategic claims, insufficient evidence, a supported paraphrase, and
 adversarial cases for an incorrect financial amount, an incorrect reporting
 period, future intent misrepresented as a completed event, stale strategic
-evidence, and a wrong-category citation.
+evidence, and a wrong-category citation. The public-source cases cover
+Microsoft FY27 Q1 financial results and NVIDIA Q3 FY27 financial results plus
+its strategic collaboration with Meta on AI agent Muse.
 
 Each case can declare exact `expected_metrics`. The runner compares actual
 per-case results with those expectations and fails if a regression occurs.
@@ -68,27 +65,22 @@ per-case expectations are the primary regression gates. Do not treat aggregate
 fixture scores as calibrated production metrics or lower thresholds simply to
 make a failing run pass.
 
-## Public-source candidate dataset
+## Public-source cases
 
-`evals/research/public-source-candidates.json` (version 0.1.0) contains two
-candidate cases based on official investor-relations releases:
+The two public-source cases were promoted from the candidate register after
+human review of their official primary sources, reporting periods, figures,
+claim wording, and source provenance. Their source URLs, publication and
+retrieval dates, normalized evidence excerpts, expected claims, and reviewer
+notes are retained in the canonical benchmark. The excerpts are compact
+normalized renderings of the cited release content; they preserve the relevant
+figures, periods, and event wording but are not represented as verbatim
+quotations.
 
-- Microsoft FY27 Q1 results, published October 28, 2026.
-- NVIDIA Q3 FY27 results, published November 17, 2026, covering both a
-  financial result and a material strategic collaboration.
-
-Each case records the primary-source URL, publication and retrieval dates,
-evidence excerpt, expected report claims, expected source provenance, and
-review notes. The excerpts are compact normalized renderings of the cited
-release content; they preserve the relevant figures, periods, and event
-wording but are not represented as verbatim quotations.
-
-Both cases currently have `review_status: pending_human_signoff`. A passing
-automated run means the deterministic evaluator accepts the supplied evidence
-and expected outcomes; it does **not** constitute human approval of the source
-interpretation. A maintainer must open each primary source, verify the excerpt,
-period, figures, and claim wording, then explicitly approve the cases before
-they are promoted into the canonical benchmark.
+The former candidate register remains at
+`evals/research/public-source-candidates.json` as a promotion record. Its
+`review_status` fields record that both cases were human-signed-off and
+promoted into canonical benchmark version 1.2.0. Automated scores are
+regression evidence, not proof of general real-world research accuracy.
 
 ## Tests
 
