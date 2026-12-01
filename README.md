@@ -23,7 +23,7 @@ An AI-assisted revenue operations application for researching prospective compan
 
 Search requests use a configurable timeout and bounded exponential-backoff retries. Partial search failure is tolerated when at least one query returns usable evidence; complete search failure is reported as an upstream error.
 
-Dynamic research planning, iterative evidence sufficiency checks, claim-level citation validation, and privacy-conscious LangSmith observability are implemented. Stage 4 adds a versioned offline benchmark and regression gates for citation integrity, claim grounding, expected-fact recall, and insufficient-evidence behavior. Run it with `uv run python -m app.evaluation`. See [Research evaluation](docs/research-evaluation.md) for metrics, benchmark format, usage, and limitations.
+Dynamic research planning, iterative evidence sufficiency checks, claim-level citation validation, and privacy-conscious LangSmith observability are implemented. Stage 4 adds a versioned offline benchmark with adversarial fixtures for unsupported amounts, incorrect reporting periods, tense mismatches, stale evidence, and wrong-category citations. Per-case expected outcomes gate regressions in citation integrity, claim grounding, expected-fact recall, and insufficient-evidence behavior. Run it with `uv run python -m app.evaluation`. See [Research evaluation](docs/research-evaluation.md) for metrics, benchmark format, usage, and limitations.
 
 ## Requirements
 
