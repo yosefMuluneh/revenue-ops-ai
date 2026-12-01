@@ -130,8 +130,8 @@ class ResearchEvaluationTests(unittest.TestCase):
     def test_expected_fact_matching_preserves_phrases_and_source_provenance(self):
         result = CompanyResearchResult(
             summary=(
-                "### Financial & News Triggers\\n"
-                "- Acme recorded revenue of $20 million for Q1 FY2026. [S01]\\n"
+                "### Financial & News Triggers\n"
+                "- Acme recorded revenue of $20 million for Q1 FY2026. [S01]\n"
             ),
             sources=[
                 source("S01", "financials", "Acme reported revenue of $20 million in Q1 FY2026.")
@@ -170,8 +170,8 @@ class ResearchEvaluationTests(unittest.TestCase):
     def test_financial_claim_requires_exact_reporting_period(self):
         result = CompanyResearchResult(
             summary=(
-                "### Financial & News Triggers\\n"
-                "- Acme reported revenue of $20 million in Q2 FY2026. [S01]\\n"
+                "### Financial & News Triggers\n"
+                "- Acme reported revenue of $20 million in Q2 FY2026. [S01]\n"
             ),
             sources=[
                 source("S01", "financials", "Acme reported revenue of $20 million in Q1 FY2026.")
@@ -187,8 +187,8 @@ class ResearchEvaluationTests(unittest.TestCase):
     def test_future_commitment_cannot_be_reported_as_completed(self):
         result = CompanyResearchResult(
             summary=(
-                "### Strategic Shifts\\n"
-                "- Acme launched a cloud product with Beta in 2027. [S01]\\n"
+                "### Strategic Shifts\n"
+                "- Acme launched a cloud product with Beta in 2027. [S01]\n"
             ),
             sources=[
                 source("S01", "strategy", "Acme will launch a cloud product with Beta in 2027.")
@@ -213,8 +213,8 @@ class ResearchEvaluationTests(unittest.TestCase):
         )
         result = CompanyResearchResult(
             summary=(
-                "### Strategic Shifts\\n"
-                "- Acme launched a cloud product with Beta in 2024. [S01]\\n"
+                "### Strategic Shifts\n"
+                "- Acme launched a cloud product with Beta in 2024. [S01]\n"
             ),
             sources=[stale],
             query_results=[],
