@@ -1,6 +1,6 @@
 {
   "version": "0.1.0",
-  "description": "Public-source evaluation candidates based on official investor-relations releases. Cases require maintainer human sign-off before promotion into the canonical benchmark.",
+  "description": "Promotion record for public-source cases now included in evals/research/benchmark.json version 1.2.0.",
   "thresholds": {
     "citation_coverage": 1,
     "citation_validity": 1,
@@ -10,11 +10,11 @@
   "cases": [
     {
       "case_id": "microsoft-fy27-q1-public-source",
-      "review_status": "pending_human_signoff",
+      "review_status": "human_signed_off_and_promoted",
       "review_notes": [
         "Primary source is Microsoft's official FY27 Q1 earnings release, dated October 28, 2026.",
         "The evidence excerpt is a normalized, compact rendering of the release headline, quarter context, and revenue bullet. The reported revenue and growth figures are unchanged.",
-        "Before promotion, a maintainer should open the source URL, confirm the period and figures, and approve the claim wording."
+        "Human review completed: the official source, reporting period, figures, and claim wording were checked and approved; this case is included in canonical benchmark version 1.2.0."
       ],
       "summary": "### Financial & News Triggers\n- Microsoft reported first-quarter revenue of $92.3 billion, up 19% year over year. [S01]\n\n### Strategic Shifts\n- Insufficient evidence in the retrieved snippets.\n\n### Personalization Hooks\n- Insufficient evidence in the retrieved snippets.\n",
       "sources": [
@@ -50,11 +50,11 @@
     },
     {
       "case_id": "nvidia-fy27-q3-public-source",
-      "review_status": "pending_human_signoff",
+      "review_status": "human_signed_off_and_promoted",
       "review_notes": [
         "Primary source is NVIDIA's official Q3 FY2027 financial-results release, dated November 17, 2026.",
         "The financial excerpt is a normalized rendering of the Q3 FY27 table heading and revenue row. The strategy excerpt reproduces the release's description of expanded collaboration with Meta on AI agent Muse.",
-        "Before promotion, a maintainer should open the source URL, confirm the table period and figures, verify the strategic wording, and approve both claims."
+        "Human review completed: the official source, reporting period, figures, strategic wording, and claim provenance were checked and approved; this case is included in canonical benchmark version 1.2.0."
       ],
       "summary": "### Financial & News Triggers\n- NVIDIA reported revenue of $115.8 billion in Q3 FY27, up 103% year over year. [S01]\n\n### Strategic Shifts\n- NVIDIA expanded its collaboration with Meta on AI agent Muse and its family of models. [S02]\n\n### Personalization Hooks\n- Insufficient evidence in the retrieved snippets.\n",
       "sources": [
