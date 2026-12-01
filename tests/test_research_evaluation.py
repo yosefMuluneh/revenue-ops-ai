@@ -127,5 +127,104 @@ class ResearchEvaluationTests(unittest.TestCase):
         self.assertEqual(metrics.grounded_claim_count, 0)
 
 
+    def test_expected_fact_matching_preserves_phrases_and_source_provenance(self):
+        result = CompanyResearchResult(
+            summary=(
+                "### Financial & News Triggers\\n"
+                "- Acme recorded revenue of $20 million for Q1 FY2026. [S01]\\n"
+            ),
+            sources=[
+                source("S01", "financials", "Acme reported revenue of $20 million in Q1 FY2026.")
+            ],
+            query_results=[],
+        )
+
+        matching = evaluate_research_result(
+            result,
+            case_id="phrase-match",
+            expected_facts=[
+                ExpectedFact(
+                    fact_id="revenue",
+                    section="Financial & News Triggers",
+                    required_terms=("20 million", "Q1 FY2026"),
+                    source_ids=("S01",),
+                )
+            ],
+        )
+        wrong_source = evaluate_research_result(
+            result,
+            case_id="wrong-provenance",
+            expected_facts=[
+                ExpectedFact(
+                    fact_id="revenue",
+                    section="Financial & News Triggers",
+                    required_terms=("20 million", "Q1 FY2026"),
+                    source_ids=("S02",),
+                )
+            ],
+        )
+
+        self.assertEqual(matching.matched_fact_count, 1)
+        self.assertEqual(wrong_source.matched_fact_count, 0)
+
+    def test_financial_claim_requires_exact_reporting_period(self):
+        result = CompanyResearchResult(
+            summary=(
+                "### Financial & News Triggers\\n"
+                "- Acme reported revenue of $20 million in Q2 FY2026. [S01]\\n"
+            ),
+            sources=[
+                source("S01", "financials", "Acme reported revenue of $20 million in Q1 FY2026.")
+            ],
+            query_results=[],
+        )
+
+        metrics = evaluate_research_result(result, case_id="wrong-quarter")
+
+        self.assertEqual(metrics.valid_citation_count, 1)
+        self.assertEqual(metrics.grounded_claim_count, 0)
+
+    def test_future_commitment_cannot_be_reported_as_completed(self):
+        result = CompanyResearchResult(
+            summary=(
+                "### Strategic Shifts\\n"
+                "- Acme launched a cloud product with Beta in 2027. [S01]\\n"
+            ),
+            sources=[
+                source("S01", "strategy", "Acme will launch a cloud product with Beta in 2027.")
+            ],
+            query_results=[],
+        )
+
+        metrics = evaluate_research_result(result, case_id="tense-mismatch")
+
+        self.assertEqual(metrics.valid_citation_count, 1)
+        self.assertEqual(metrics.grounded_claim_count, 0)
+
+    def test_stale_strategic_source_is_not_grounding_evidence(self):
+        stale = ResearchSource(
+            source_id="S01",
+            category="strategy",
+            title="Historical announcement",
+            url="https://example.com/old-announcement",
+            snippet="Acme launched a cloud product with Beta in 2024.",
+            published_at="Jan 10, 2024",
+            retrieved_at=datetime.now(timezone.utc),
+        )
+        result = CompanyResearchResult(
+            summary=(
+                "### Strategic Shifts\\n"
+                "- Acme launched a cloud product with Beta in 2024. [S01]\\n"
+            ),
+            sources=[stale],
+            query_results=[],
+        )
+
+        metrics = evaluate_research_result(result, case_id="stale-strategy")
+
+        self.assertEqual(metrics.valid_citation_count, 1)
+        self.assertEqual(metrics.grounded_claim_count, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
