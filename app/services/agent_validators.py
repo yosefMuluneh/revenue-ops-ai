@@ -5,12 +5,13 @@ rules. They are guardrails, not a semantic-entailment model; human review remain
 required before any draft is approved.
 """
 from datetime import datetime, timezone
+import re
 from typing import Any
 
 from pydantic import ValidationError
 
 from app.schemas.research import ResearchSource
-from app.services.researcher import ResearchService
+from app.services.researcher import CLAIM_STOP_WORDS, ResearchService
 
 
 def _normalize_sources(
@@ -41,6 +42,25 @@ def _normalize_sources(
 
 def _source_supports_claim(statement: str, source: ResearchSource) -> bool:
     if not ResearchService._claim_source_supports(statement, source):
+        return False
+
+    # The research service's general-purpose lexical threshold is intentionally
+    # permissive for report synthesis. Agent-generated outreach needs a stronger
+    # overlap requirement: matching only the company name must not validate an
+    # otherwise unsupported assertion (for example, an invented "bottleneck").
+    claim_terms = {
+        term for term in re.findall(r"[a-z0-9]+", statement.casefold())
+        if len(term) > 2 and term not in CLAIM_STOP_WORDS
+    }
+    evidence_terms = {
+        term for term in re.findall(r"[a-z0-9]+", source.snippet.casefold())
+        if len(term) > 2 and term not in CLAIM_STOP_WORDS
+    }
+    overlap = len(claim_terms & evidence_terms)
+    required_overlap = min(3, len(claim_terms))
+    if not claim_terms or overlap < required_overlap:
+        return False
+    if overlap / len(claim_terms) < 0.6:
         return False
     if source.category in {"financials", "strategy"}:
         if ResearchService._is_stale_publication(source):
