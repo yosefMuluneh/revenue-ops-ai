@@ -2,6 +2,7 @@ from fastapi import APIRouter
 from .research import router as research_router
 from .leads import router as leads_router
 from .outreach import router as outreach_router
+from .agent_runs import router as agent_runs_router
 
 # This is the "Parent" router for all v1 endpoints
 router = APIRouter()
