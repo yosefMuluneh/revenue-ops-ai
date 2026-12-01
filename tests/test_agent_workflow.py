@@ -2,6 +2,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
 
 from app.services.agent_workflow import (
+    AgentWorkflowError,
     AgentWorkflowValidationError,
     run_agent_workflow,
 )
