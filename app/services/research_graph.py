@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import datetime
 from typing import TypedDict
 
 import httpx
@@ -35,7 +36,7 @@ def build_research_queries(
     categories: list[str] | tuple[str, ...] = CATEGORIES,
 ) -> list[tuple[str, str]]:
     """Build constrained search plans; the second pass targets evidence gaps."""
-    year = __import__("datetime").datetime.now().year
+    year = datetime.now().year
     queries = {
         "financials": (
             f"{company_name} financial news funding revenue growth"
@@ -208,7 +209,11 @@ def build_research_graph(service):
     return workflow.compile()
 
 
-async def run_company_research(service, company_name: str, industry: str) -> CompanyResearchResult:
+async def run_company_research(
+    service,
+    company_name: str,
+    industry: str,
+) -> CompanyResearchResult:
     """Execute the graph and adapt its state to the established API result model."""
     graph = build_research_graph(service)
     final_state = await graph.ainvoke(
