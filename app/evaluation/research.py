@@ -18,9 +18,9 @@ SECTION_CATEGORIES = {
     "Strategic Shifts": {"strategy"},
     "Personalization Hooks": {"leadership"},
 }
-HEADING_RE = re.compile(r"^###\\s+(.+?)\\s*$")
-CITATION_RE = re.compile(r"\\[(S\\d+)\\]")
-BULLET_RE = re.compile(r"^\\s*[-*]\\s+(.+?)\\s*$")
+HEADING_RE = re.compile(r"^###\s+(.+?)\s*$")
+CITATION_RE = re.compile(r"\[(S\d+)\]")
+BULLET_RE = re.compile(r"^\s*[-*]\s+(.+?)\s*$")
 
 
 @dataclass(frozen=True)
