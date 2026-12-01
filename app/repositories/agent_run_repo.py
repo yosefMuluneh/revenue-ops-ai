@@ -67,6 +67,29 @@ class AgentRunRepository:
         )
         return result.scalar_one_or_none()
 
+    async def list_runs(
+        self,
+        *,
+        lead_id: int | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> list[AgentRun]:
+        """Return newest runs with bounded pagination."""
+        if limit < 1 or limit > 100:
+            raise ValueError("limit must be between 1 and 100")
+        if offset < 0:
+            raise ValueError("offset cannot be negative")
+
+        statement = select(AgentRun)
+        if lead_id is not None:
+            statement = statement.where(AgentRun.lead_id == lead_id)
+        statement = statement.order_by(
+            AgentRun.created_at.desc(),
+            AgentRun.id.desc(),
+        ).limit(limit).offset(offset)
+        result = await self.session.execute(statement)
+        return list(result.scalars().all())
+
     async def get_by_idempotency_key(self, key: str) -> AgentRun | None:
         result = await self.session.execute(
             select(AgentRun).where(AgentRun.idempotency_key == key)
