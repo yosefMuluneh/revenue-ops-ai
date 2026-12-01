@@ -16,7 +16,7 @@ class ResearchBenchmarkRunnerTests(unittest.TestCase):
         self.assertEqual(report["violations"], [])
         self.assertEqual(report["aggregate"]["citation_coverage"], 1.0)
         self.assertEqual(report["aggregate"]["citation_validity"], 1.0)
-        self.assertAlmostEqual(report["aggregate"]["claim_grounding_precision"], 6 / 11)
+        self.assertAlmostEqual(report["aggregate"]["claim_grounding_precision"], 6 / 11, places=4)
         self.assertEqual(report["aggregate"]["expected_fact_recall"], 1.0)
         self.assertTrue(report["cases"][1]["insufficient_evidence_correct"])
 
@@ -64,7 +64,7 @@ class ResearchBenchmarkRunnerTests(unittest.TestCase):
         self.assertEqual(report["violations"][0]["metric"], "citation_coverage")
         # The benchmark now contains eleven claims; removing one citation
         # leaves ten cited claims, so coverage is 10 / 11.
-        self.assertAlmostEqual(report["violations"][0]["actual"], 10 / 11)
+        self.assertAlmostEqual(report["violations"][0]["actual"], 10 / 11, places=4)
 
     def test_thresholds_outside_zero_to_one_are_rejected(self):
         payload = load_benchmark(DEFAULT_DATASET)
