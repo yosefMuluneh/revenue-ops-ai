@@ -74,32 +74,12 @@ class AgentRunWorker:
             "attempt": run.attempt_count,
             "input_snapshot": run.input_snapshot,
         }
-        heartbeat = asyncio.create_task(
-            self._heartbeat(run.id, lease_token)
-        )
+        heartbeat = asyncio.create_task(self._heartbeat(run.id, lease_token))
         try:
             result = await self.handler(run_context)
             if not isinstance(result, dict):
                 raise TypeError("Agent run handler must return a dictionary.")
-
-            heartbeat.cancel()
-            await asyncio.gather(heartbeat, return_exceptions=True)
-            async with self.session_factory() as session:
-                completed = await self.repository_factory(
-                    session
-                ).complete_claimed_run(
-                    run.id,
-                    lease_token,
-                    result=result,
-                )
-            if not completed:
-                self.logger.warning(
-                    "Discarded result from worker with expired lease; run_id=%s",
-                    run.id,
-                )
         except Exception:
-            heartbeat.cancel()
-            await asyncio.gather(heartbeat, return_exceptions=True)
             self.logger.exception(
                 "Agent run execution failed; run_id=%s attempt=%s",
                 run.id,
@@ -115,6 +95,25 @@ class AgentRunWorker:
                         "when attempts remain."
                     ),
                 )
+        else:
+            async with self.session_factory() as session:
+                completed = await self.repository_factory(
+                    session
+                ).complete_claimed_run(
+                    run.id,
+                    lease_token,
+                    result=result,
+                )
+            if not completed:
+                self.logger.warning(
+                    "Discarded result from worker with expired lease; run_id=%s",
+                    run.id,
+                )
+        finally:
+            # Also stop the heartbeat when this task is cancelled during shutdown.
+            heartbeat.cancel()
+            await asyncio.gather(heartbeat, return_exceptions=True)
+
         return True
 
     async def run_forever(self, stop_event: asyncio.Event) -> None:
