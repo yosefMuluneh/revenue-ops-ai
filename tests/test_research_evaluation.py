@@ -171,7 +171,7 @@ class ResearchEvaluationTests(unittest.TestCase):
         result = CompanyResearchResult(
             summary=(
                 "### Financial & News Triggers\n"
-                "- Acme reported revenue of $20 million in Q2 FY2026. [S01]\n"
+                "- Acme reported revenue of $20 million in the second quarter of FY2026. [S01]\n"
             ),
             sources=[
                 source("S01", "financials", "Acme reported revenue of $20 million in Q1 FY2026.")
