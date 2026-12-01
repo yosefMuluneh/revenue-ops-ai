@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "description": "Synthetic, deterministic regression cases for evidence-grounded company research.",
+  "thresholds": {
+    "citation_coverage": 1.0,
+    "citation_validity": 1.0,
+    "claim_grounding_precision": 1.0,
+    "expected_fact_recall": 1.0
+  },
+  "cases": [
+    {
+      "case_id": "supported-financial-and-strategy",
+      "summary": "### Financial & News Triggers\n- Acme reported revenue of $20 million in Q1 FY2026. [S01]\n\n### Strategic Shifts\n- Acme announced a partnership with Beta to launch a cloud product. [S02]\n\n### Personalization Hooks\n- Insufficient evidence in the retrieved snippets.\n\n### Concise Summary\n- Acme reported revenue of $20 million in Q1 FY2026. [S01]\n",
+      "sources": [
+        {
+          "source_id": "S01",
+          "category": "financials",
+          "title": "Acme Q1 FY2026 results",
+          "url": "https://example.com/acme-q1-results",
+          "snippet": "Acme reported revenue of $20 million in Q1 FY2026.",
+          "published_at": "Nov 20, 2026",
+          "retrieved_at": "2026-12-01T00:00:00Z"
+        },
+        {
+          "source_id": "S02",
+          "category": "strategy",
+          "title": "Acme and Beta partnership",
+          "url": "https://example.com/acme-beta",
+          "snippet": "Acme announced a partnership with Beta to launch a cloud product.",
+          "published_at": "Nov 25, 2026",
+          "retrieved_at": "2026-12-01T00:00:00Z"
+        }
+      ],
+      "expected_facts": [
+        {
+          "fact_id": "acme-q1-revenue",
+          "section": "Financial & News Triggers",
+          "required_terms": ["Acme", "revenue", "20 million", "Q1 FY2026"]
+        },
+        {
+          "fact_id": "acme-beta-partnership",
+          "section": "Strategic Shifts",
+          "required_terms": ["Acme", "partnership", "Beta"]
+        }
+      ]
+    },
+    {
+      "case_id": "insufficient-evidence",
+      "summary": "### Financial & News Triggers\n- Insufficient evidence in the retrieved snippets.\n\n### Strategic Shifts\n- Insufficient evidence in the retrieved snippets.\n\n### Personalization Hooks\n- Insufficient evidence in the retrieved snippets.\n",
+      "sources": [],
+      "expected_facts": [],
+      "expect_insufficient_evidence": true
+    }
+  ]
+}
