@@ -49,15 +49,18 @@ class LangSmithConfigurationTests(TestCase):
         finally:
             get_langsmith_client.cache_clear()
 
-    def test_disabled_context_does_not_initialize_langsmith(self):
+    def test_disabled_context_explicitly_disables_tracing(self):
         with (
             patch("app.core.langsmith.settings.LANGSMITH_TRACING_ENABLED", False),
             patch("app.core.langsmith.get_langsmith_client") as get_client,
+            patch("app.core.langsmith.tracing_context") as context_factory,
         ):
+            context_factory.return_value = nullcontext()
             with langsmith_trace_context():
                 pass
 
         get_client.assert_not_called()
+        context_factory.assert_called_once_with(enabled=False)
 
     def test_enabled_context_propagates_privacy_configured_client(self):
         fake_client = Mock()
