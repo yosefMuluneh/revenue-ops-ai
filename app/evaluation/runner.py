@@ -89,10 +89,19 @@ def run_benchmark(path: Path = DEFAULT_DATASET) -> dict[str, Any]:
         ) if totals["expected_fact_count"] else 1.0,
     }
     thresholds = dataset.get("thresholds", {})
-    violations = []
+    if not isinstance(thresholds, dict):
+        raise ValueError("Benchmark thresholds must be an object.")
     for name, minimum in thresholds.items():
         if name not in aggregate:
             raise ValueError(f"Unknown benchmark threshold metric: {name}")
+        try:
+            numeric_minimum = float(minimum)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Threshold for {name} must be numeric.") from exc
+        if not 0.0 <= numeric_minimum <= 1.0:
+            raise ValueError(f"Threshold for {name} must be between 0 and 1.")
+    violations = []
+    for name, minimum in thresholds.items():
         if aggregate[name] < float(minimum):
             violations.append(
                 {
