@@ -132,7 +132,7 @@
     },
     {
       "case_id": "incorrect-financial-period",
-      "summary": "### Financial & News Triggers\n- Acme reported revenue of $20 million in Q2 FY2026. [S05]\n",
+      "summary": "### Financial & News Triggers\n- Acme reported revenue of $20 million in the second quarter of FY2026. [S05]\n",
       "sources": [
         {
           "source_id": "S05",
