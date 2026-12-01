@@ -8,6 +8,10 @@ import asyncio
 import logging
 
 from app.core.db import SessionLocal
+# Register Lead's table in shared SQLAlchemy metadata before AgentRun flushes
+# its foreign key to leads.id. The API imports this model through its routers,
+# but the standalone worker has no API import chain.
+from app.models.lead import Lead  # noqa: F401
 from app.services.agent_run_handler import build_agent_run_handler
 from app.workers.agent_run_worker import AgentRunWorker
 
