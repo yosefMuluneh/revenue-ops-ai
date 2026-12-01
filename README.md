@@ -23,7 +23,7 @@ An AI-assisted revenue operations application for researching prospective compan
 
 Search requests use a configurable timeout and bounded exponential-backoff retries. Partial search failure is tolerated when at least one query returns usable evidence; complete search failure is reported as an upstream error.
 
-Dynamic research planning, iterative evidence sufficiency checks, claim-level citation validation, and privacy-conscious LangSmith observability are implemented. Stage 4 adds a versioned offline benchmark with adversarial synthetic fixtures and a separate public-source candidate dataset based on official Microsoft and NVIDIA investor-relations releases. The candidate cases include source provenance and reviewer notes and remain pending human sign-off. Run the synthetic benchmark with `uv run python -m app.evaluation` and the public-source candidates with `uv run python -m app.evaluation --dataset evals/research/public-source-candidates.json`. See [Research evaluation](docs/research-evaluation.md) for metrics, benchmark format, usage, and limitations.
+Dynamic research planning, iterative evidence sufficiency checks, claim-level citation validation, and privacy-conscious LangSmith observability are implemented. Stage 4 adds a versioned offline benchmark with adversarial synthetic fixtures and two human-reviewed public-source cases based on official Microsoft and NVIDIA investor-relations releases. The public-source cases retain source provenance and reviewer notes and are included in canonical benchmark version 1.2.0. Run the full benchmark with `uv run python -m app.evaluation`. See [Research evaluation](docs/research-evaluation.md) for metrics, benchmark format, usage, and limitations.
 
 ## Requirements
 
