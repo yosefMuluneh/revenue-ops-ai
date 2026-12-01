@@ -2,6 +2,8 @@ import streamlit as st
 import requests
 import os
 
+import utils.transport
+import utils.session
 API_URL = os.getenv("API_URL", "http://localhost:8000/api/v1")
 
 def trigger_email_generation(lead_id):
