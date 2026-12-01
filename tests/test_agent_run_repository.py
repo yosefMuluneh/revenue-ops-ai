@@ -90,6 +90,7 @@ class AgentRunRepositoryTests(unittest.IsolatedAsyncioTestCase):
         )
         session = MagicMock()
         session.execute = AsyncMock(return_value=result_for(record))
+        session.commit = AsyncMock()
 
         with self.assertRaises(InvalidAgentRunTransitionError):
             await AgentRunRepository(session).transition(
