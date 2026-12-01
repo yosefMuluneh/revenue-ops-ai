@@ -40,7 +40,7 @@ metrics, configured thresholds, and any violations. It exits with:
 - `1` when a metric or insufficient-evidence regression fails.
 - `2` when the dataset or its configuration is invalid.
 
-## Synthetic regression dataset
+## Canonical regression dataset
 
 The canonical dataset is `evals/research/benchmark.json` (version 1.2.0).
 It contains eight **synthetic regression fixtures** and two **human-reviewed
