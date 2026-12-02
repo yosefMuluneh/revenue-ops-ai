@@ -85,6 +85,7 @@ class AgentRunWorkerTests(unittest.IsolatedAsyncioTestCase):
                 "The workflow attempt failed. It will be retried "
                 "when attempts remain."
             ),
+            retryable=True,
         )
 
     async def test_validation_failure_is_terminal_and_not_retried(self):
