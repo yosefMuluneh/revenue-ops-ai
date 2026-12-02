@@ -50,6 +50,12 @@ class ClerkTokenVerificationTests(unittest.TestCase):
             )
         self.assertEqual(claims["sub"], "user_clerk_123")
 
+    def test_rejects_when_authorized_party_allowlist_is_empty(self):
+        with self.configured():
+            with self.assertRaises(HTTPException) as raised:
+                _verify_session_token(self.token(), [])
+        self.assertEqual(raised.exception.status_code, 401)
+
     def test_rejects_token_from_untrusted_frontend_origin(self):
         with self.configured():
             with self.assertRaises(HTTPException) as raised:
@@ -83,6 +89,7 @@ class ClerkTokenVerificationTests(unittest.TestCase):
         with TestClient(app) as client:
             response = client.get("/api/v1/leads/")
         self.assertEqual(response.status_code, 401)
+
     def test_fails_closed_when_clerk_verification_is_not_configured(self):
         with patch.multiple(settings, CLERK_JWT_KEY=None, CLERK_ISSUER=None):
             with self.assertRaises(HTTPException) as raised:
