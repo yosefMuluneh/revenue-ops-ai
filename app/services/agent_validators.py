@@ -243,13 +243,13 @@ def validate_outreach_draft(
         findings.append({"code": "invalid_body"})
     if isinstance(body, str):
         # A draft is not review-ready while template tokens remain unresolved.
-        if re.search(r"\\[[^\\]]+\\]|<\\s*(?:company|name|recipient)[^>]*>", body, re.IGNORECASE):
+        if re.search(r"\[[^\]]+\]|<\s*(?:company|name|recipient)[^>]*>", body, re.IGNORECASE):
             findings.append({"code": "unresolved_template_placeholder"})
         # Catch the specific malformed congratulatory construction that can
         # result from attaching a finite verb to a possessive noun phrase.
         if re.search(
-            r"\\bcongratulations\\s+on\\b.{0,180}\\b"
-            r"(?:revenue|sales|profit|earnings|growth)\\s+"
+            r"\bcongratulations\s+on\b.{0,180}\b"
+            r"(?:revenue|sales|profit|earnings|growth)\s+"
             r"(?:rose|grew|increased|declined|fell|reached|beat)\\b",
             body,
             re.IGNORECASE | re.DOTALL,
