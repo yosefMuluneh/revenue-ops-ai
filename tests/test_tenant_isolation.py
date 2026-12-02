@@ -1,11 +1,7 @@
 import unittest
 from unittest.mock import MagicMock
 
-from sqlalchemy import select
-
 from app.core.db import apply_database_security_context
-from app.models.agent_run import AgentRun
-from app.models.lead import Lead
 from app.repositories.agent_run_repo import AgentRunRepository
 from app.repositories.lead_repo import LeadRepository
 
