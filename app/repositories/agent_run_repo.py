@@ -118,7 +118,7 @@ class AgentRunRepository:
         if idempotency_key:
             existing = await self.get_by_idempotency_key(idempotency_key)
             if existing is not None:
-                if existing.lead_id != lead_id:
+                if existing.lead_id != lead_id or existing.workspace_id != workspace_id:
                     raise IdempotencyConflictError(
                         "Idempotency key is already associated with another lead."
                     )
@@ -138,7 +138,7 @@ class AgentRunRepository:
             await self.session.rollback()
             if idempotency_key:
                 existing = await self.get_by_idempotency_key(idempotency_key)
-                if existing is not None and existing.lead_id == lead_id:
+                if existing is not None and existing.lead_id == lead_id and existing.workspace_id == workspace_id:
                     return existing, False
                 if existing is not None:
                     raise IdempotencyConflictError(
