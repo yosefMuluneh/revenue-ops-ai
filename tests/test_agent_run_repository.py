@@ -17,13 +17,14 @@ def result_for(value):
 
 class AgentRunRepositoryTests(unittest.IsolatedAsyncioTestCase):
     async def test_idempotent_create_returns_existing_run_for_same_lead(self):
-        existing = SimpleNamespace(id="run-1", lead_id=7)
+        existing = SimpleNamespace(id="run-1", lead_id=7, workspace_id="workspace-1")
         session = MagicMock()
         session.execute = AsyncMock(return_value=result_for(existing))
         session.commit = AsyncMock()
 
-        run, created = await AgentRunRepository(session).create_run(
+        run, created = await AgentRunRepository(session, "workspace-1").create_run(
             lead_id=7,
+            workspace_id="workspace-1",
             input_snapshot={"company": "Example"},
             idempotency_key="request-123",
         )
@@ -39,8 +40,9 @@ class AgentRunRepositoryTests(unittest.IsolatedAsyncioTestCase):
         session.execute = AsyncMock(return_value=result_for(existing))
 
         with self.assertRaises(IdempotencyConflictError):
-            await AgentRunRepository(session).create_run(
+            await AgentRunRepository(session, "workspace-1").create_run(
                 lead_id=8,
+                workspace_id="workspace-1",
                 input_snapshot={"company": "Other"},
                 idempotency_key="request-123",
             )
