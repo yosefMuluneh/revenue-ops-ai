@@ -10,7 +10,7 @@ from alembic import op
 
 
 revision: str = "a91d2c6f4e80"
-down_revision: Union[str, Sequence[str], None] = "f71b2c9d1f205" if False else "f71b2c9d4e60"
+down_revision: Union[str, Sequence[str], None] = "f71b2c9d4e60"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -33,8 +33,8 @@ def upgrade() -> None:
             IF (SELECT rolsuper OR NOT rolbypassrls FROM pg_roles WHERE rolname = 'revops_worker') THEN
                 RAISE EXCEPTION 'revops_worker must be NOSUPERUSER and BYPASSRLS';
             END IF;
-        END
-        $$;
+        END;
+        $;
         """
     )
 
