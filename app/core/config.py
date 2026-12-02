@@ -10,7 +10,8 @@ class Settings(BaseSettings):
     CLERK_SECRET_KEY: str | None = None
     CLERK_JWT_KEY: str | None = None
     CLERK_ISSUER: str | None = None
-    CLERK_AUTHORIZED_PARTIES: str = "http://localhost:5173,http://127.0.0.1:5173"\n    CORS_ALLOWED_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+    CLERK_AUTHORIZED_PARTIES: str = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ALLOWED_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
     LEGACY_WORKSPACE_OWNER_EMAIL: str | None = None
 
     GROQ_API_KEY: str
