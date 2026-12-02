@@ -7,7 +7,11 @@ from app.core.db import Base
 
 
 class User(Base):
-    __tablename__ = "users"\n    __table_args__ = (\n        UniqueConstraint("email", name="uq_users_email"),\n        Index("ix_users_email", "email"),\n    )
+    __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("email", name="uq_users_email"),
+        Index("ix_users_email", "email"),
+    )
 
     id: Mapped[str] = mapped_column(String(255), primary_key=True)
     email: Mapped[str] = mapped_column(String(320), nullable=False)
