@@ -16,8 +16,13 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Alembic uses a synchronous DBAPI driver; the application uses asyncpg.
-migration_url = settings.DATABASE_URL.replace(
+# Alembic must use the dedicated schema-administration connection, never the
+# restricted API or worker database role.
+if not settings.MIGRATION_DATABASE_URL:
+    raise RuntimeError(
+        "MIGRATION_DATABASE_URL must be configured before running Alembic."
+    )
+migration_url = settings.MIGRATION_DATABASE_URL.replace(
     "postgresql+asyncpg://",
     "postgresql+psycopg2://",
 )
