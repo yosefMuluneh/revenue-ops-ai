@@ -553,6 +553,8 @@ class ResearchService:
         # truncated sequence can otherwise prevent valid CP1252 sequences elsewhere
         # in the same sentence from being recovered.
         text = text.replace("â¯", " ")
+        text = re.sub(r"(?i)([A-Za-z])âs\b", r"\1's", text)
+        text = re.sub(r"(?i)\bIâm\b", "I'm", text)
 
         # Recover UTF-8 bytes that were incorrectly decoded as CP1252/Latin-1.
         # Repeat to handle text that passed through this mistake more than once.
@@ -575,9 +577,6 @@ class ResearchService:
 
         # Recover common truncated CP1252 mojibake where the continuation bytes
         # were discarded before the text reached this service.
-        text = re.sub(r"(?i)([A-Za-z])âs\b", r"\1's", text)
-        text = re.sub(r"(?i)\bIâm\b", "I'm", text)
-
         # Some providers/terminal paths drop the continuation bytes after
         # the common UTF-8 en-dash marker, leaving strings such as "Fiveâyear".
         text = re.sub(r"â(?=[A-Za-z0-9])", "-", text)
