@@ -74,7 +74,7 @@ The validators combine source-ID/provenance checks, lexical overlap, numeric sup
 
 ## Authentication and data isolation
 
-Google OAuth is provided by Clerk. FastAPI verifies Clerk session tokens and resolves every request to a private workspace. Leads and agent runs are workspace-scoped in the repositories and protected by PostgreSQL row-level security. Existing records are preserved in a legacy workspace and assigned to the configured owner on first sign-in. See [Authentication and workspace isolation](docs/authentication-and-tenancy.md) for Clerk setup, environment variables, migration, and verification.
+Google OAuth is provided by Clerk. FastAPI verifies Clerk session tokens and resolves every request to a private workspace. The API uses a non-owner, `NOBYPASSRLS` PostgreSQL role; the standalone worker uses a separate role with narrowly scoped queue access. Leads and agent runs are workspace-scoped in the repositories and protected by PostgreSQL row-level security. Existing records are preserved in a legacy workspace and assigned to the configured owner on first sign-in. See [Authentication and workspace isolation](docs/authentication-and-tenancy.md) for Clerk setup, database role provisioning, environment variables, migration, and verification.
 
 ## Run locally (Windows PowerShell)
 
