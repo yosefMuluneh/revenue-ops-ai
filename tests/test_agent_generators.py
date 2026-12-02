@@ -161,6 +161,9 @@ class AgentGenerationServiceTests(IsolatedAsyncioTestCase):
         prompt = self.create.await_args.kwargs["messages"][0]["content"]
         self.assertIn("accepted opportunity hypotheses", prompt)
         self.assertIn("claims array", prompt)
+        self.assertIn("grammatically complete sentences", prompt)
+        self.assertIn("Congratulations on the strong first-quarter results", prompt)
+        self.assertIn("Never leave template placeholders", prompt)
 
     async def test_rejects_outreach_without_accepted_opportunities(self):
         with self.assertRaises(AgentGenerationError):
