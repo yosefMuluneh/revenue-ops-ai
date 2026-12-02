@@ -106,6 +106,7 @@ class AgentRunApiTests(IsolatedAsyncioTestCase):
         )
         run_repo_class.return_value.create_run.assert_awaited_once_with(
             lead_id=42,
+            workspace_id="workspace-1",
             input_snapshot={
                 "company": "Example Corp",
                 "industry": "Software",
