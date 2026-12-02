@@ -133,7 +133,7 @@ async def get_current_workspace(
                 await db.execute(select(Workspace).where(Workspace.is_legacy.is_(True)))
             ).scalars().first()
         if workspace is None:
-            workspace = Workspace(name=f"{user.full_name or user.email.split('@')[0]}'s workspace")
+            workspace = Workspace(name=f"{user.full_name or user.email.split('@')[0]}'s workspace"[:120])
             db.add(workspace)
             await db.flush()
         membership = WorkspaceMembership(
