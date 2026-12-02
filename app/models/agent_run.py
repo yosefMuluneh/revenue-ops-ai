@@ -42,7 +42,10 @@ class AgentRun(Base):
         primary_key=True,
         default=lambda: str(uuid4()),
     )
-    workspace_id: Mapped[str] = mapped_column(\n        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True\n    )\n    lead_id: Mapped[int] = mapped_column(
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    lead_id: Mapped[int] = mapped_column(
         ForeignKey("leads.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
