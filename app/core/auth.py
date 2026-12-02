@@ -6,7 +6,8 @@ import httpx
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select, text\nfrom sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -60,11 +61,18 @@ def _verify_session_token(token: str, authorized_parties: list[str]) -> dict[str
 async def _clerk_profile(user_id: str) -> dict[str, Any]:
     if not settings.CLERK_SECRET_KEY:
         raise HTTPException(status_code=503, detail="Authentication profile lookup is not configured.")
-    async with httpx.AsyncClient(timeout=8.0) as client:
-        response = await client.get(
-            f"https://api.clerk.com/v1/users/{user_id}",
-            headers={"Authorization": f"Bearer {settings.CLERK_SECRET_KEY}"},
-        )
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            response = await client.get(
+                f"https://api.clerk.com/v1/users/{user_id}",
+                headers={"Authorization": f"Bearer {settings.CLERK_SECRET_KEY}"},
+            )
+    except httpx.HTTPError as exc:
+        logger.warning("Clerk profile lookup unavailable; error_type=%s", type(exc).__name__)
+        raise HTTPException(
+            status_code=503,
+            detail="Account verification is temporarily unavailable.",
+        ) from exc
     if response.status_code != 200:
         logger.warning("Clerk profile lookup failed; status=%s", response.status_code)
         raise HTTPException(status_code=401, detail="Unable to resolve the signed-in account.")
