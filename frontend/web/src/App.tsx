@@ -1,8 +1,8 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Building2, Check, CheckCircle2,
-  ChevronDown, ChevronRight, CircleAlert, Clock3, FileSearch, Filter,
-  FolderKanban, Layers3, LoaderCircle, Plus, RefreshCw, Search, ShieldCheck,
+  ChevronDown, ChevronRight, CircleAlert, FileSearch, Filter,
+  Layers3, LoaderCircle, Plus, RefreshCw, Search, ShieldCheck,
   Sparkles, X, Zap
 } from "lucide-react";
 
