@@ -226,6 +226,25 @@ class AgentEvidenceValidatorTests(TestCase):
         self.assertIn("subject_text_not_normalized", codes)
         self.assertIn("body_text_not_normalized", codes)
 
+    def test_rejects_incomplete_email_signoff(self):
+        statement = self.candidate["trigger"]
+        draft = {
+            "subject": "A thought on your new platform",
+            "body": (
+                "Hi Example Corp team. " + statement
+                + "\\nWould you be open to a brief conversation?\\n\\nBest regards,"
+            ),
+            "claims": [{"statement": statement, "source_ids": ["S01"]}],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], self.sources)
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "incomplete_email_signoff",
+            [item["code"] for item in result["findings"]],
+        )
+
     def test_rejects_malformed_congratulatory_construction(self):
         draft = {
             "subject": "Strong first-quarter results",
