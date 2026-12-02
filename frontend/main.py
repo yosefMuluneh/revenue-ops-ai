@@ -14,8 +14,8 @@ API_URL = os.getenv("API_URL", "http://localhost:8000/api/v1").rstrip("/")
 REQUEST_TIMEOUT = (4, 45)
 
 st.set_page_config(
-    page_title="Northstar · Revenue intelligence",
-    page_icon="N",
+    page_title="Revenue Ops · Revenue intelligence",
+    page_icon="R",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -279,7 +279,7 @@ def render_run_detail(run: dict[str, Any]) -> None:
 # Sidebar: clear product identity and one primary action.
 with st.sidebar:
     st.markdown(
-        '<div class="sidebar-brand">northstar<span style="color:#176b55">.</span></div>'
+        '<div class="sidebar-brand">revops<span style="color:#176b55">.</span></div>'
         '<div class="sidebar-caption">Revenue intelligence workspace</div>',
         unsafe_allow_html=True,
     )
@@ -378,7 +378,7 @@ with tab_leads:
         panel("No researched companies yet", "Use the sidebar form to run your first company research.")
     else:
         lead_options = {
-            f"{safe_text(lead.get('company'), 'Unknown company')} · {safe_text(lead.get('industry'))}": lead
+            f"{safe_text(lead.get('company'), 'Unknown company')} · {safe_text(lead.get('industry'))} · #{lead.get('id')}": lead
             for lead in leads
         }
         selected_label = st.selectbox("Select a company", list(lead_options.keys()), label_visibility="collapsed")
@@ -516,4 +516,4 @@ with tab_runs:
         elif selected_run.get("decision_note"):
             st.caption(f"Decision note · {selected_run['decision_note']}")
 
-st.caption("Northstar · Portfolio project · Evidence-led assistance, human-controlled decisions.")
+st.caption("Revenue Ops · Portfolio project · Evidence-led assistance, human-controlled decisions.")
