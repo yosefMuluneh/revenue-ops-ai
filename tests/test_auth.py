@@ -5,7 +5,10 @@ from unittest.mock import patch
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from app.api.v1.endpoints.leads import router as leads_router
 
 from app.core.auth import _verify_session_token
 from app.core.config import settings
@@ -74,6 +77,12 @@ class ClerkTokenVerificationTests(unittest.TestCase):
                 )
         self.assertEqual(raised.exception.status_code, 401)
 
+    def test_protected_lead_endpoint_rejects_missing_bearer_token(self):
+        app = FastAPI()
+        app.include_router(leads_router, prefix="/api/v1/leads")
+        with TestClient(app) as client:
+            response = client.get("/api/v1/leads/")
+        self.assertEqual(response.status_code, 401)
     def test_fails_closed_when_clerk_verification_is_not_configured(self):
         with patch.multiple(settings, CLERK_JWT_KEY=None, CLERK_ISSUER=None):
             with self.assertRaises(HTTPException) as raised:
