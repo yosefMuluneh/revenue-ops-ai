@@ -232,7 +232,7 @@ class AgentEvidenceValidatorTests(TestCase):
             "subject": "A thought on your new platform",
             "body": (
                 "Hi Example Corp team. " + statement
-                + "\\nWould you be open to a brief conversation?\\n\\nBest regards,"
+                + "\nWould you be open to a brief conversation?\n\nBest regards,"
             ),
             "claims": [{"statement": statement, "source_ids": ["S01"]}],
         }
