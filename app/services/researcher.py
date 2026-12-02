@@ -571,8 +571,8 @@ class ResearchService:
         # Recover common truncated CP1252 mojibake where the continuation bytes
         # were discarded before the text reached this service.
         text = text.replace("â¯", " ")
-        text = re.sub(r"(?i)([A-Za-z])âs\\b", r"\\1's", text)
-        text = re.sub(r"(?i)\\bIâm\\b", "I'm", text)
+        text = re.sub(r"(?i)([A-Za-z])âs\b", r"\1's", text)
+        text = re.sub(r"(?i)\bIâm\b", "I'm", text)
 
         # Some providers/terminal paths drop the continuation bytes after
         # the common UTF-8 en-dash marker, leaving strings such as "Fiveâyear".
