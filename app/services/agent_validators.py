@@ -14,6 +14,11 @@ from app.schemas.research import ResearchSource
 from app.services.researcher import CLAIM_STOP_WORDS, ResearchService
 
 
+def _text_requires_normalization(value: str) -> bool:
+    """Detect mojibake or non-canonical typography in user-facing generated text."""
+    return ResearchService._normalize_statement(value) != value
+
+
 def _normalize_sources(
     sources: list[dict[str, Any]],
 ) -> tuple[dict[str, ResearchSource], list[str]]:
@@ -241,6 +246,10 @@ def validate_outreach_draft(
         findings.append({"code": "invalid_subject"})
     if not isinstance(body, str) or not body.strip() or len(body) > 8000:
         findings.append({"code": "invalid_body"})
+    if isinstance(subject, str) and _text_requires_normalization(subject):
+        findings.append({"code": "subject_text_not_normalized"})
+    if isinstance(body, str) and _text_requires_normalization(body):
+        findings.append({"code": "body_text_not_normalized"})
     if isinstance(body, str) or isinstance(subject, str):
         searchable_text = f"{subject or ''}\n{body or ''}"
         # A draft is not review-ready while template tokens remain unresolved.
@@ -279,6 +288,8 @@ def validate_outreach_draft(
         if not isinstance(statement, str) or not statement.strip():
             findings.append({"code": f"claim_{index}_missing_statement"})
             continue
+        if _text_requires_normalization(statement):
+            findings.append({"code": f"claim_{index}_text_not_normalized"})
         if not isinstance(body, str) or statement.casefold() not in body.casefold():
             findings.append({"code": f"claim_{index}_not_in_body"})
         if (
