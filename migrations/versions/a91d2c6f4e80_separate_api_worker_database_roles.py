@@ -41,7 +41,12 @@ def upgrade() -> None:
     # Only the API connection gets workspace-scoped CRUD permissions.
     op.execute(
         """
-        GRANT CONNECT ON DATABASE revops TO revops_app, revops_worker;
+        DO $ BEGIN
+            EXECUTE format(
+                'GRANT CONNECT ON DATABASE %I TO revops_app, revops_worker',
+                current_database()
+            );
+        END $;
         GRANT USAGE ON SCHEMA public TO revops_app, revops_worker;
         GRANT SELECT, INSERT, UPDATE, DELETE
             ON TABLE leads, agent_runs, users, workspaces, workspace_memberships
