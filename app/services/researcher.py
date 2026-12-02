@@ -549,7 +549,12 @@ class ResearchService:
 
         text = unicodedata.normalize("NFC", value)
 
-        # Recover UTF-8 bytes that were incorrectly decoded as Latin-1.
+        # Repair known truncated markers before whole-string decoding. A single
+        # truncated sequence can otherwise prevent valid CP1252 sequences elsewhere
+        # in the same sentence from being recovered.
+        text = text.replace("â¯", " ")
+
+        # Recover UTF-8 bytes that were incorrectly decoded as CP1252/Latin-1.
         # Repeat to handle text that passed through this mistake more than once.
         mojibake_markers = ("â", "Ã", "Â", "ð")
         for _ in range(2):
@@ -570,7 +575,6 @@ class ResearchService:
 
         # Recover common truncated CP1252 mojibake where the continuation bytes
         # were discarded before the text reached this service.
-        text = text.replace("â¯", " ")
         text = re.sub(r"(?i)([A-Za-z])âs\b", r"\1's", text)
         text = re.sub(r"(?i)\bIâm\b", "I'm", text)
 
