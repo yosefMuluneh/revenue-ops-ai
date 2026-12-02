@@ -258,6 +258,11 @@ RULES:
 - Do not cite a source merely because it mentions the company; the snippet must
   support the complete claim.
 - Keep interpretation and questions clearly phrased as possibilities.
+- Do not treat revenue growth alone as evidence of buying intent, openness to
+  partnerships, or demand for additional solutions. Tie relevance to a separate,
+  explicit strategic signal when one exists; otherwise keep the question exploratory.
+- Do not add a complimentary close (for example, "Best regards,") because no
+  sender identity is available. End with the call to action instead.
 - Do not include citations or source IDs in the email body itself.
 - Use a professional, natural tone, a concise subject, and a low-friction CTA.
 - Use ordinary ASCII apostrophes, hyphens, quotation marks, and spaces. Do not emit
