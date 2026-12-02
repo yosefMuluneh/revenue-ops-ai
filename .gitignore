@@ -10,8 +10,6 @@ wheels/
 .venv/
 
 # Environment variables and local secrets
-.env
-.env.*
 !.env.example
 
 # Test and coverage artifacts
@@ -23,3 +21,4 @@ htmlcov/
 node_modules/
 frontend/web/node_modules/
 frontend/web/dist/
+config.bat
