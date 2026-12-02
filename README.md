@@ -2,19 +2,19 @@
 
 An evidence-led revenue intelligence workspace that turns public company signals into structured research and human-reviewed outreach drafts.
 
-**Built with:** Python · FastAPI · PostgreSQL · LangGraph · Streamlit · Groq-compatible LLM API · Serper · LangSmith
+**Built with:** React · TypeScript · Vite · Python · FastAPI · PostgreSQL · LangGraph · Groq-compatible LLM API · Serper · LangSmith
 
 > This is a portfolio engineering project. It demonstrates a bounded AI workflow with source provenance, deterministic guardrails, durable execution, and a human review point. It is not an autonomous sales agent: it does not send email or write to a CRM.
 
 ## Product
 
-The workspace has three practical areas:
+The React workspace has three practical areas:
 
-- **Overview** — a concise view of researched companies and agent-run activity.
+- **Overview** — an editorial operations view of researched companies, workflow activity and pending decisions.
 - **Lead research** — inspect a company dossier and its source register, generate a conventional draft, or queue the evidence-backed agent workflow.
 - **Agent runs** — follow execution, inspect accepted and rejected opportunity hypotheses, review the draft and validation findings, then record an approval or rejection.
 
-The interface is intentionally restrained: the important information is the evidence, the workflow state, and the review decision—not decorative AI effects.
+The interface uses a restrained, editorial B2B visual system. Evidence, workflow state and review decisions take priority over decorative AI effects.
 
 ## Workflow
 
@@ -49,7 +49,7 @@ If the evidence is weak, stale, malformed, or does not support an opportunity, t
 
 | Layer | Responsibility |
 |---|---|
-| Streamlit | Overview, lead research, evidence inspection, run review and decisions |
+| React + TypeScript | Responsive workspace, company dossiers, evidence inspection, run review and decisions |
 | FastAPI | Versioned research, lead, outreach and agent-run endpoints |
 | LangGraph | Bounded, typed orchestration of the sales workflow |
 | Agent services | LLM generation adapters and deterministic evidence validators |
