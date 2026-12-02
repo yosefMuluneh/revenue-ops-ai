@@ -34,7 +34,7 @@ class AgentRun(Base):
         CheckConstraint("attempt_count >= 0", name="ck_agent_runs_attempt_count"),
         CheckConstraint("max_attempts >= 1", name="ck_agent_runs_max_attempts"),
         Index("ix_agent_runs_lead_created", "lead_id", "created_at"),
-        Index("ix_agent_runs_status_created", "status", "created_at"),
+        Index("ix_agent_runs_status_created", "status", "created_at"),\n        UniqueConstraint("workspace_id", "idempotency_key", name="uq_agent_run_workspace_idempotency"),
     )
 
     id: Mapped[str] = mapped_column(
