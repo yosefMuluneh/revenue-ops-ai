@@ -211,6 +211,21 @@ class AgentEvidenceValidatorTests(TestCase):
             [item["code"] for item in result["findings"]],
         )
 
+    def test_rejects_mojibake_in_subject_or_body(self):
+        statement = self.candidate["trigger"]
+        draft = {
+            "subject": "A thought about Example Corpâs platform",
+            "body": "Hi Example Corp team. Iâm reaching out. " + statement,
+            "claims": [{"statement": statement, "source_ids": ["S01"]}],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], self.sources)
+
+        self.assertFalse(result["valid"])
+        codes = [item["code"] for item in result["findings"]]
+        self.assertIn("subject_text_not_normalized", codes)
+        self.assertIn("body_text_not_normalized", codes)
+
     def test_rejects_malformed_congratulatory_construction(self):
         draft = {
             "subject": "Strong first-quarter results",
