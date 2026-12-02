@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";\nimport { SignIn, useAuth, useUser, UserButton } from "@clerk/react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Building2, Check, CheckCircle2,
   ChevronDown, ChevronRight, CircleAlert, FileSearch, Filter,
@@ -40,7 +40,7 @@ function Empty({ title, copy }: { title: string; copy: string }) {
   return <div className="empty"><div className="empty-icon"><Layers3 size={19} /></div><h3>{title}</h3><p>{copy}</p></div>;
 }
 
-export default function App() {
+function WorkspaceApp({ getToken, displayName, email, workspaceName }: { getToken: () => Promise<string | null>; displayName: string; email: string; workspaceName: string }) {
   const [view, setView] = useState<View>("Overview");
   const [leads, setLeads] = useState<Lead[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
@@ -58,7 +58,7 @@ export default function App() {
   const refresh = useCallback(async () => {
     try {
       const [leadData, runData] = await Promise.all([
-        request<Lead[]>("leads/"), request<Run[]>("agent-runs/?limit=50"),
+        request<Lead[]>("leads/", getToken), request<Run[]>("agent-runs/?limit=50", getToken),
       ]);
       setLeads(leadData);
       setRuns(runData);
@@ -83,7 +83,7 @@ export default function App() {
     if (!company.trim() || !industry.trim()) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await request("research/", { method: "POST", body: JSON.stringify({ company: company.trim(), industry: industry.trim() }) });
+      await request("research/", getToken, { method: "POST", body: JSON.stringify({ company: company.trim(), industry: industry.trim() }) });
       setCompany(""); setIndustry(""); setResearchOpen(false); setNotice("Research dossier created."); await refresh(); setView("Companies");
     } catch (err) { setError(err instanceof Error ? err.message : "Research failed."); }
     finally { setBusy(false); }
@@ -91,7 +91,7 @@ export default function App() {
   async function createRun(id: number) {
     setBusy(true); setError(""); setNotice("");
     try {
-      const created = await request<Run>("agent-runs/", { method: "POST", body: JSON.stringify({ lead_id: id }) });
+      const created = await request<Run>("agent-runs/", getToken, { method: "POST", body: JSON.stringify({ lead_id: id }) });
       await refresh(); setSelectedRun(created.id); setView("Agent review"); setNotice("Agent workflow queued. The worker will process the immutable research snapshot.");
     } catch (err) { setError(err instanceof Error ? err.message : "Could not queue the workflow."); }
     finally { setBusy(false); }
@@ -100,7 +100,7 @@ export default function App() {
     if (!run) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await request(`agent-runs/${run.id}/${action}`, { method: "POST", body: JSON.stringify({ note: null }) });
+      await request(`agent-runs/${run.id}/${action}`, getToken, { method: "POST", body: JSON.stringify({ note: null }) });
       await refresh(); setNotice(action === "approve" ? "Approval recorded. No email was sent." : "Run rejected.");
     } catch (err) { setError(err instanceof Error ? err.message : "Decision could not be recorded."); }
     finally { setBusy(false); }
@@ -116,7 +116,7 @@ export default function App() {
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark">r.</div><div><strong>revops</strong><span>REVENUE INTELLIGENCE</span></div></div>
-      <div className="workspace-switch"><div className="workspace-avatar">N</div><div><b>Northstar workspace</b><small>Private workspace</small></div><ChevronDown size={15} /></div>
+      <div className="workspace-switch"><div className="workspace-avatar">N</div><div><b>{workspaceName}</b><small>Private workspace</small></div><ChevronDown size={15} /></div>
       <div className="nav-label">WORKSPACE</div>
       <nav>
         {([["Overview", Layers3], ["Companies", Building2], ["Agent review", ShieldCheck]] as const).map(([label, Icon]) =>
@@ -127,14 +127,14 @@ export default function App() {
       </nav>
       <div className="sidebar-bottom">
         <div className="system-state"><span className="live-dot" /><div><b>System operational</b><small>API connection established</small></div></div>
-        <div className="profile"><div className="profile-avatar">YO</div><div><b>Workspace owner</b><small>Administrator</small></div><span>•••</span></div>
+        <div className="profile"><div className="profile-avatar">{initials(displayName || email)}</div><div><b>{displayName || email}</b><small>Workspace member</small></div><UserButton /></div>
       </div>
     </aside>
 
     <main className="main-area">
       <header className="topbar">
         <div className="breadcrumb">Workspace <ChevronRight size={14} /> <strong>{view}</strong></div>
-        <div className="top-actions"><span className="top-date">{new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric" }).format(new Date())}</span><button className="icon-button" aria-label="Refresh data" onClick={() => void refresh()}><RefreshCw size={16} /></button><button className="avatar-small">YO</button></div>
+        <div className="top-actions"><span className="top-date">{new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric" }).format(new Date())}</span><button className="icon-button" aria-label="Refresh data" onClick={() => void refresh()}><RefreshCw size={16} /></button><UserButton /></div>
       </header>
 
       <div className="page-wrap">
@@ -202,4 +202,35 @@ export default function App() {
     {researchOpen && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setResearchOpen(false); }}><section className="research-modal"><button className="modal-close" onClick={() => setResearchOpen(false)}><X size={18} /></button><div className="overline">NEW COMPANY DOSSIER</div><h2>Start with a signal.</h2><p>Research a company to build a source-backed view of its business, recent activity and potential relevance.</p><form onSubmit={startResearch}><label>Company name<input autoFocus value={company} onChange={e => setCompany(e.target.value)} placeholder="e.g. NVIDIA" /></label><label>Industry<input value={industry} onChange={e => setIndustry(e.target.value)} placeholder="e.g. Semiconductors" /></label><button className="button button-dark full" disabled={busy || !company.trim() || !industry.trim()}>{busy ? <LoaderCircle className="spin" size={16} /> : <Search size={16} />} {busy ? "Researching…" : "Run company research"}</button></form><div className="modal-foot"><ShieldCheck size={14} /> Sources are retained with the resulting research dossier.</div></section></div>}
     {busy && <div className="busy-indicator"><LoaderCircle className="spin" size={14} /> Working</div>}
   </div>;
+}
+
+
+export default function App() {
+  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const { user } = useUser();
+  const [account, setAccount] = useState<{ workspace_name: string; email: string; full_name?: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) { setAccount(null); return; }
+    let active = true;
+    void getToken().then(async token => {
+      if (!token) return;
+      const response = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+      if (response.ok && active) setAccount(await response.json());
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [isLoaded, isSignedIn, getToken]);
+
+  if (!isLoaded) return <main className="auth-setup"><section><div className="brand-mark">r.</div><p>Loading secure workspace…</p></section></main>;
+  if (!isSignedIn) return (
+    <main className="auth-page">
+      <section className="auth-intro">
+        <div className="brand"><div className="brand-mark">r.</div><div><strong>revops</strong><span>REVENUE INTELLIGENCE</span></div></div>
+        <div className="auth-copy"><div className="overline">EVIDENCE-LED REVENUE WORK</div><h1>Better context.<br/><span>Better conversations.</span></h1><p>Research prospective accounts, evaluate commercial signals and review every AI-generated action in a private workspace.</p></div>
+        <div className="auth-foot">PRIVATE BY DEFAULT <span>·</span> HUMAN REVIEW REQUIRED</div>
+      </section>
+      <section className="auth-form-panel"><div className="auth-form-inner"><div className="overline">YOUR WORKSPACE</div><h2>Sign in to RevOps</h2><p>Continue securely with your Google account.</p><SignIn routing="hash" signUpUrl="/sign-up" forceRedirectUrl="/" /></div></section>
+    </main>
+  );
+  return <WorkspaceApp getToken={getToken} displayName={account?.full_name || user?.fullName || ""} email={account?.email || user?.primaryEmailAddress?.emailAddress || ""} workspaceName={account?.workspace_name || "Your workspace"} />;
 }
