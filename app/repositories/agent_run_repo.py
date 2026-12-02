@@ -58,13 +58,15 @@ def validate_agent_run_transition(
 
 
 class AgentRunRepository:
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession, workspace_id: str | None = None):
         self.session = session
+        self.workspace_id = workspace_id
 
     async def get_by_id(self, run_id: str) -> AgentRun | None:
-        result = await self.session.execute(
-            select(AgentRun).where(AgentRun.id == run_id)
-        )
+        statement = select(AgentRun).where(AgentRun.id == run_id)
+        if self.workspace_id is not None:
+            statement = statement.where(AgentRun.workspace_id == self.workspace_id)
+        result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
     async def list_runs(
@@ -81,6 +83,8 @@ class AgentRunRepository:
             raise ValueError("offset cannot be negative")
 
         statement = select(AgentRun)
+        if self.workspace_id is not None:
+            statement = statement.where(AgentRun.workspace_id == self.workspace_id)
         if lead_id is not None:
             statement = statement.where(AgentRun.lead_id == lead_id)
         statement = statement.order_by(
@@ -100,6 +104,7 @@ class AgentRunRepository:
         self,
         *,
         lead_id: int,
+        workspace_id: str,
         input_snapshot: dict[str, Any],
         idempotency_key: str | None = None,
         max_attempts: int = 3,
@@ -126,6 +131,7 @@ class AgentRunRepository:
 
         run = AgentRun(
             lead_id=lead_id,
+            workspace_id=workspace_id,
             input_snapshot=input_snapshot,
             idempotency_key=idempotency_key,
             max_attempts=max_attempts,
@@ -348,11 +354,10 @@ class AgentRunRepository:
         decision_note: str | None = None,
     ) -> AgentRun:
         """Lock and transition one run, enforcing its lifecycle atomically."""
-        query = (
-            select(AgentRun)
-            .where(AgentRun.id == run_id)
-            .with_for_update()
-        )
+        statement = select(AgentRun).where(AgentRun.id == run_id)
+        if self.workspace_id is not None:
+            statement = statement.where(AgentRun.workspace_id == self.workspace_id)
+        query = statement.with_for_update()
         record = (await self.session.execute(query)).scalar_one_or_none()
         if record is None:
             raise AgentRunNotFoundError(f"Agent run '{run_id}' was not found.")
