@@ -158,12 +158,22 @@ class AgentRunApiTests(IsolatedAsyncioTestCase):
 
     @patch("app.api.v1.endpoints.agent_runs.AgentRunRepository")
     def test_approve_records_decision_without_side_effects(self, run_repo_class):
+        pending = make_run(
+            status=AgentRunStatus.AWAITING_APPROVAL.value,
+            result={
+                "outcome": "awaiting_approval",
+                "opportunities": {"accepted": [{"opportunity_id": "opp-1"}]},
+                "outreach_draft": {"subject": "Subject", "body": "Body"},
+                "outreach_validation": {"valid": True},
+            },
+        )
         approved = make_run(
             status=AgentRunStatus.APPROVED.value,
             current_step="approved",
             decision_note="Reviewed",
             approved_at=datetime.now(timezone.utc),
         )
+        run_repo_class.return_value.get_by_id = AsyncMock(return_value=pending)
         run_repo_class.return_value.transition = AsyncMock(return_value=approved)
 
         response = self.client.post(
@@ -174,6 +184,29 @@ class AgentRunApiTests(IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "approved")
         run_repo_class.return_value.transition.assert_awaited_once()
+
+    @patch("app.api.v1.endpoints.agent_runs.AgentRunRepository")
+    def test_approve_rejects_insufficient_evidence_run(self, run_repo_class):
+        pending = make_run(
+            status=AgentRunStatus.AWAITING_APPROVAL.value,
+            result={
+                "outcome": "insufficient_evidence",
+                "opportunities": {"accepted": []},
+                "outreach_draft": None,
+                "outreach_validation": {},
+            },
+        )
+        run_repo_class.return_value.get_by_id = AsyncMock(return_value=pending)
+        run_repo_class.return_value.transition = AsyncMock()
+
+        response = self.client.post(
+            "/api/v1/agent-runs/run-123/approve",
+            json={"note": "Reviewed"},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("no validated outreach draft", response.json()["detail"])
+        run_repo_class.return_value.transition.assert_not_awaited()
 
     @patch("app.api.v1.endpoints.agent_runs.AgentRunRepository")
     def test_illegal_decision_transition_returns_409(self, run_repo_class):
