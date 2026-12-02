@@ -165,6 +165,49 @@ class AgentGenerationServiceTests(IsolatedAsyncioTestCase):
         self.assertIn("strong first-quarter results", prompt)
         self.assertIn("Never leave template placeholders", prompt)
 
+    async def test_normalizes_mojibake_in_generated_outreach_fields(self):
+        opportunity = {
+            "opportunity_id": "opp-1",
+            "source_ids": ["S01"],
+        }
+        factual_statement = self.source["snippet"]
+        self.set_response({
+            "subject": "A thought about Example Corpâ€™s platform",
+            "body": (
+                "Hi Example Corp team. Iâ€™d welcome a conversation. "
+                + factual_statement
+            ),
+            "claims": [{
+                "statement": factual_statement,
+                "source_ids": ["S01"],
+            }],
+        })
+
+        result = await self.service.generate_outreach(
+            self.lead, [opportunity], [self.source]
+        )
+
+        self.assertEqual(result["subject"], "A thought about Example Corp's platform")
+        self.assertIn("I'd welcome", result["body"])
+        self.assertNotIn("â", result["body"])
+
+    async def test_normalizes_mojibake_in_generated_opportunity_fields(self):
+        self.set_response({"opportunities": [{
+            "opportunity_id": "opp-1",
+            "title": "Example Corpâs AI expansion",
+            "trigger": "Example Corp launched a new AI platform.",
+            "why_relevant": "This may create a timely discussion.",
+            "conversation_angle": "Explore Example Corpâs priorities.",
+            "source_ids": ["S01"],
+        }]})
+
+        result = await self.service.generate_opportunities(
+            self.lead, [self.source]
+        )
+
+        self.assertEqual(result[0]["title"], "Example Corp's AI expansion")
+        self.assertEqual(result[0]["conversation_angle"], "Explore Example Corp's priorities.")
+
     async def test_rejects_outreach_without_accepted_opportunities(self):
         with self.assertRaises(AgentGenerationError):
             await self.service.generate_outreach(self.lead, [], [self.source])
