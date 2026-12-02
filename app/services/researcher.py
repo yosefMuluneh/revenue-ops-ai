@@ -544,7 +544,7 @@ class ResearchService:
 
     @staticmethod
     def _normalize_statement(value: str) -> str:
-        """Repair common UTF-8-as-Latin-1 mojibake and normalize report typography."""
+        """Repair common UTF-8-as-CP1252/Latin-1 mojibake and normalize typography."""
         import unicodedata
 
         text = unicodedata.normalize("NFC", value)
