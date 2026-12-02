@@ -210,6 +210,15 @@ class AgentRunApiTests(IsolatedAsyncioTestCase):
 
     @patch("app.api.v1.endpoints.agent_runs.AgentRunRepository")
     def test_illegal_decision_transition_returns_409(self, run_repo_class):
+        run_repo_class.return_value.get_by_id = AsyncMock(return_value=make_run(
+            status=AgentRunStatus.AWAITING_APPROVAL.value,
+            result={
+                "outcome": "awaiting_approval",
+                "opportunities": {"accepted": [{"opportunity_id": "opp-1"}]},
+                "outreach_draft": {"subject": "Subject", "body": "Body"},
+                "outreach_validation": {"valid": True},
+            },
+        ))
         run_repo_class.return_value.transition = AsyncMock(
             side_effect=InvalidAgentRunTransitionError("Run is not awaiting approval")
         )
