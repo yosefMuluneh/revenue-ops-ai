@@ -6,7 +6,9 @@ from sqlalchemy import engine_from_config, pool
 from app.core.config import settings
 from app.core.db import Base
 from app.models.lead import Lead  # noqa: F401 - register model metadata
-from app.models.agent_run import AgentRun  # noqa: F401 - register model metadata\nfrom app.models.user import User  # noqa: F401 - register model metadata\nfrom app.models.workspace import Workspace, WorkspaceMembership  # noqa: F401 - register model metadata
+from app.models.agent_run import AgentRun  # noqa: F401 - register model metadata
+from app.models.user import User  # noqa: F401 - register model metadata
+from app.models.workspace import Workspace, WorkspaceMembership  # noqa: F401 - register model metadata
 
 
 config = context.config
