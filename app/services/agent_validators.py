@@ -255,6 +255,14 @@ def validate_outreach_draft(
         # A draft is not review-ready while template tokens remain unresolved.
         if re.search(r"\[[^\]]+\]|<\s*(?:company|name|recipient)[^>]*>", searchable_text, re.IGNORECASE):
             findings.append({"code": "unresolved_template_placeholder"})
+        # Without a known sender identity, a dangling complimentary close is
+        # an unfinished draft even when no explicit placeholder remains.
+        if isinstance(body, str) and re.search(
+            r"(?:^|\\n)\\s*(?:best regards|kind regards|regards|sincerely|thanks|thank you),?\\s*$",
+            body,
+            re.IGNORECASE,
+        ):
+            findings.append({"code": "incomplete_email_signoff"})
         # Catch the specific malformed congratulatory construction that can
         # result from attaching a finite verb to a possessive noun phrase.
         if isinstance(body, str) and re.search(
