@@ -6,7 +6,7 @@ import httpx
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select, text
+from sqlalchemy import select, text\nfrom sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -97,9 +97,18 @@ async def get_current_workspace(
     user = await db.get(User, user_id)
     if user is None:
         profile = await _clerk_profile(user_id)
-        user = User(id=user_id, **profile)
-        db.add(user)
-        await db.flush()
+        await db.execute(
+            pg_insert(User)
+            .values(id=user_id, **profile)
+            .on_conflict_do_nothing(index_elements=["id"])
+        )
+    user = (
+        await db.execute(
+            select(User).where(User.id == user_id).with_for_update()
+        )
+    ).scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status_code=503, detail="Unable to initialize the signed-in account.")
 
     membership = (
         await db.execute(
