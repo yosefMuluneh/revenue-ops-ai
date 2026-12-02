@@ -1,4 +1,5 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";\nimport { SignIn, useAuth, useUser, UserButton } from "@clerk/react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { SignIn, useAuth, useUser, UserButton } from "@clerk/react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Building2, Check, CheckCircle2,
   ChevronDown, ChevronRight, CircleAlert, FileSearch, Filter,
