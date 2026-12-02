@@ -143,7 +143,33 @@ async def approve_agent_run(
     decision: AgentRunDecision,
     db: AsyncSession = Depends(get_db),
 ):
-    """Record approval only; this endpoint never sends email or updates a lead."""
+    """Approve only a run containing a validated draft; never send or mutate leads."""
+    run = await AgentRunRepository(db).get_by_id(run_id)
+    if run is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Agent run not found.",
+        )
+
+    result = run.result if isinstance(run.result, dict) else {}
+    opportunities = result.get("opportunities")
+    accepted = opportunities.get("accepted") if isinstance(opportunities, dict) else None
+    draft = result.get("outreach_draft")
+    validation = result.get("outreach_validation")
+    approvable = (
+        result.get("outcome") == "awaiting_approval"
+        and isinstance(accepted, list)
+        and bool(accepted)
+        and isinstance(draft, dict)
+        and isinstance(validation, dict)
+        and validation.get("valid") is True
+    )
+    if not approvable:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This run has no validated outreach draft to approve.",
+        )
+
     return await _record_decision(
         run_id,
         decision,
