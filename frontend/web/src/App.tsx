@@ -14,9 +14,16 @@ type Opportunity = { title?: string; trigger?: string; why_relevant?: string; co
 type Run = { id: string; lead_id: number; status: string; current_step?: string | null; attempt_count: number; max_attempts: number; input_snapshot: { company?: string; industry?: string; research_sources?: Source[] }; result?: { outcome?: string; evidence_audit?: Record<string, number>; opportunities?: { accepted?: Opportunity[]; rejected?: Opportunity[] }; outreach_draft?: { subject?: string; body?: string } | null; outreach_validation?: { valid?: boolean; validated_claim_count?: number; findings?: { code?: string }[] } }; decision_note?: string | null; error_message?: string | null; error_code?: string | null; created_at: string };
 type View = "Overview" | "Companies" | "Agent review";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API}/${path.replace(/^\//, "")}`, {
-    ...init, headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
+async function request<T>(path: string, getToken: () => Promise<string | null>, init?: RequestInit): Promise<T> {
+  const token = await getToken();
+  if (!token) throw new Error("Your session has expired. Please sign in again.");
+  const response = await fetch(`${API}/${path.replace(/^\\//, "")}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      ...(init?.headers || {}),
+    },
   });
   if (!response.ok) {
     let message = "The request could not be completed.";
