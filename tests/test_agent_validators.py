@@ -306,3 +306,76 @@ class AgentEvidenceValidatorTests(TestCase):
             "awkward_congratulatory_construction",
             [item["code"] for item in result["findings"]],
         )
+
+    def test_rejects_inferred_budget_availability_from_revenue_growth(self):
+        financial_source = {
+            **self.sources[0],
+            "category": "financials",
+            "title": "Example Corp reports revenue growth",
+            "snippet": "Example Corp fiscal first-quarter revenue rose 19% to $92.28 billion.",
+        }
+        candidate = {
+            **self.candidate,
+            "trigger": financial_source["snippet"],
+            "why_relevant": (
+                "Strong top-line growth indicates healthy cash flow and potential "
+                "budget availability for further technology investments."
+            ),
+        }
+
+        result = validate_opportunities([candidate], [financial_source])
+
+        self.assertEqual(result["accepted"], [])
+        self.assertIn(
+            "unsupported_commercial_inference",
+            result["rejected"][0]["reasons"],
+        )
+
+    def test_rejects_inferred_coproduction_or_gotomarket_access_from_partnership(self):
+        strategy_source = {
+            **self.sources[0],
+            "snippet": (
+                "Example Corp and Acme launched a partnership to accelerate "
+                "enterprise AI adoption."
+            ),
+        }
+        candidate = {
+            **self.candidate,
+            "trigger": strategy_source["snippet"],
+            "why_relevant": (
+                "The sizable joint investment creates a platform for co-selling "
+                "AI solutions and services."
+            ),
+            "conversation_angle": (
+                "Could we access joint go-to-market resources through this initiative?"
+            ),
+        }
+
+        result = validate_opportunities([candidate], [strategy_source])
+
+        self.assertEqual(result["accepted"], [])
+        self.assertIn(
+            "unsupported_commercial_inference",
+            result["rejected"][0]["reasons"],
+        )
+
+    def test_rejects_outreach_that_assumes_access_to_partnership_resources(self):
+        statement = self.candidate["trigger"]
+        draft = {
+            "subject": "Exploring your AI initiative",
+            "body": (
+                "Hi Example Corp team. " + statement
+                + " Could we explore how this initiative could be leveraged to "
+                "accelerate our own AI roadmap or access joint go-to-market resources?"
+            ),
+            "claims": [{"statement": statement, "source_ids": ["S01"]}],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], self.sources)
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "unsupported_commercial_inference",
+            [item["code"] for item in result["findings"]],
+        )
+
