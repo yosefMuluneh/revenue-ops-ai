@@ -40,6 +40,13 @@ def _contains_unsupported_commercial_inference(value: str) -> bool:
         r"\b(?:potential|growing|strong|clear)\s+interest\s+(?:in|for)\s+(?:expanding|additional|new|external)\b",
         r"\bopening\s+doors?\s+to\s+(?:technology\s+)?(?:vendors?|providers?|partners?)\b",
         r"\b(?:buying|purchase|procurement)\s+intent\b",
+        # A partnership announcement alone does not establish demand for outside help.
+        r"\bpotential\s+collaboration\s+points?\b",
+        r"\b(?:additional|outside|external|speciali[sz]ed)\s+"
+        r"(?:expertise|capabilities|support)\b.{0,100}\b"
+        r"(?:valuable|add\s+value|needed|useful|welcome)\b",
+        r"\bwhere\b.{0,100}\b(?:additional|outside|external)\s+"
+        r"(?:expertise|capabilities|support)\b",
     )
     return any(re.search(pattern, value, re.IGNORECASE) for pattern in patterns)
 
