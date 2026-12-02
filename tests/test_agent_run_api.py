@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.v1.endpoints.agent_runs import router
-from app.core.db import get_db
+from app.core.db import get_db\nfrom app.core.auth import get_current_workspace
 from app.repositories.agent_run_repo import (
     IdempotencyConflictError,
     InvalidAgentRunTransitionError,
@@ -52,7 +52,7 @@ class AgentRunApiTests(IsolatedAsyncioTestCase):
         async def override_get_db():
             yield object()
 
-        self.app.dependency_overrides[get_db] = override_get_db
+        self.app.dependency_overrides[get_db] = override_get_db\n        self.app.dependency_overrides[get_current_workspace] = lambda: SimpleNamespace(workspace=SimpleNamespace(id="workspace-1"))
         self.client = TestClient(self.app)
 
     def tearDown(self):
