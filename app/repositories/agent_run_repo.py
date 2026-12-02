@@ -299,8 +299,9 @@ class AgentRunRepository:
         *,
         error_code: str,
         safe_error_message: str,
+        retryable: bool = True,
     ) -> bool:
-        """Release a failed attempt for retry, or fail after attempts are spent."""
+        """Retry transient failures; terminally fail non-retryable errors."""
         now = datetime.now(timezone.utc)
         query = (
             select(AgentRun)
@@ -321,7 +322,7 @@ class AgentRunRepository:
         record.error_message = safe_error_message
         record.updated_at = now
         record.lease_token = None
-        if record.attempt_count >= record.max_attempts:
+        if not retryable or record.attempt_count >= record.max_attempts:
             record.status = AgentRunStatus.FAILED.value
             record.current_step = "failed"
             record.completed_at = now
