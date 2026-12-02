@@ -7,6 +7,12 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
 
+    CLERK_SECRET_KEY: str | None = None
+    CLERK_JWT_KEY: str | None = None
+    CLERK_ISSUER: str | None = None
+    CLERK_AUTHORIZED_PARTIES: str = "http://localhost:5173,http://127.0.0.1:5173"
+    LEGACY_WORKSPACE_OWNER_EMAIL: str | None = None
+
     GROQ_API_KEY: str
     MODEL_NAME: str = "openai/gpt-oss-120b"
     SERPER_API_KEY: str
