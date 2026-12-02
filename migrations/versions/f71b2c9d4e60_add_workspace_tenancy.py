@@ -65,7 +65,11 @@ def upgrade() -> None:
     op.create_foreign_key("fk_leads_workspace_id", "leads", "workspaces", ["workspace_id"], ["id"], ondelete="CASCADE")
     op.create_foreign_key("fk_agent_runs_workspace_id", "agent_runs", "workspaces", ["workspace_id"], ["id"], ondelete="CASCADE")
     op.create_index("ix_leads_workspace_id", "leads", ["workspace_id"])
-    op.create_index("ix_agent_runs_workspace_id", "agent_runs", ["workspace_id"])\n    op.drop_constraint("agent_runs_idempotency_key_key", "agent_runs", type_="unique")\n    op.create_unique_constraint(\n        "uq_agent_run_workspace_idempotency", "agent_runs", ["workspace_id", "idempotency_key"]\n    )
+    op.create_index("ix_agent_runs_workspace_id", "agent_runs", ["workspace_id"])
+    op.drop_constraint("agent_runs_idempotency_key_key", "agent_runs", type_="unique")
+    op.create_unique_constraint(
+        "uq_agent_run_workspace_idempotency", "agent_runs", ["workspace_id", "idempotency_key"]
+    )
 
     for table in ("leads", "agent_runs"):
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
@@ -90,7 +94,9 @@ def downgrade() -> None:
         op.execute(f"DROP POLICY IF EXISTS {table}_workspace_isolation ON {table}")
         op.execute(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")
-    op.drop_constraint("uq_agent_run_workspace_idempotency", "agent_runs", type_="unique")\n    op.create_unique_constraint("agent_runs_idempotency_key_key", "agent_runs", ["idempotency_key"])\n    op.drop_index("ix_agent_runs_workspace_id", table_name="agent_runs")
+    op.drop_constraint("uq_agent_run_workspace_idempotency", "agent_runs", type_="unique")
+    op.create_unique_constraint("agent_runs_idempotency_key_key", "agent_runs", ["idempotency_key"])
+    op.drop_index("ix_agent_runs_workspace_id", table_name="agent_runs")
     op.drop_index("ix_leads_workspace_id", table_name="leads")
     op.drop_constraint("fk_agent_runs_workspace_id", "agent_runs", type_="foreignkey")
     op.drop_constraint("fk_leads_workspace_id", "leads", type_="foreignkey")
