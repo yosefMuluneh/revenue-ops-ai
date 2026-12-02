@@ -10,7 +10,7 @@ from alembic import op
 
 
 revision: str = "a91d2c6f4e80"
-down_revision: Union[str, Sequence[str], None] = "f71b2c9d4e60"
+down_revision: Union[str, Sequence[str], None] = "f71b2c9d1f205" if False else "f71b2c9d4e60"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -38,32 +38,44 @@ def upgrade() -> None:
         """
     )
 
-    # Only the API connection gets workspace-scoped CRUD permissions.
+    # Grant CONNECT on whichever database Alembic is currently migrating.
+    # Avoid format-string placeholders here: psycopg2 treats percent signs
+    # specially when SQL is passed through SQLAlchemy.
     op.execute(
         """
-        DO $ BEGIN
-            EXECUTE format(
-                'GRANT CONNECT ON DATABASE %I TO revops_app, revops_worker',
-                current_database()
-            );
-        END $;
-        GRANT USAGE ON SCHEMA public TO revops_app, revops_worker;
-        GRANT SELECT, INSERT, UPDATE, DELETE
-            ON TABLE leads, agent_runs, users, workspaces, workspace_memberships
-            TO revops_app;
-        GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO revops_app;
-
-        -- Keep future application tables/sequences usable by the API role.
-        ALTER DEFAULT PRIVILEGES FOR ROLE "user" IN SCHEMA public
-            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO revops_app;
-        ALTER DEFAULT PRIVILEGES FOR ROLE "user" IN SCHEMA public
-            GRANT USAGE, SELECT ON SEQUENCES TO revops_app;
-
-        -- The worker can claim and update queue rows, but cannot read leads,
-        -- user profiles, workspaces, or memberships.
-        GRANT SELECT, UPDATE ON TABLE agent_runs TO revops_worker;
+        DO $$
+        BEGIN
+            EXECUTE 'GRANT CONNECT ON DATABASE '
+                || quote_ident(current_database())
+                || ' TO revops_app, revops_worker';
+        END
+        $$;
         """
     )
+    op.execute("GRANT USAGE ON SCHEMA public TO revops_app, revops_worker")
+    op.execute(
+        """
+        GRANT SELECT, INSERT, UPDATE, DELETE
+            ON TABLE leads, agent_runs, users, workspaces, workspace_memberships
+            TO revops_app
+        """
+    )
+    op.execute("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO revops_app")
+    op.execute(
+        """
+        ALTER DEFAULT PRIVILEGES FOR ROLE "user" IN SCHEMA public
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO revops_app
+        """
+    )
+    op.execute(
+        """
+        ALTER DEFAULT PRIVILEGES FOR ROLE "user" IN SCHEMA public
+            GRANT USAGE, SELECT ON SEQUENCES TO revops_app
+        """
+    )
+    # The worker can claim and update queue rows, but cannot read leads,
+    # user profiles, workspaces, or memberships.
+    op.execute("GRANT SELECT, UPDATE ON TABLE agent_runs TO revops_worker")
 
     # RLS is now enforced for API connections only through their workspace
     # context. The worker bypasses RLS by virtue of its separate DB role.
