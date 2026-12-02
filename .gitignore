@@ -18,3 +18,8 @@ wheels/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Node / Vite frontend
+node_modules/
+frontend/web/node_modules/
+frontend/web/dist/
