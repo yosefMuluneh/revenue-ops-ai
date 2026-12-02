@@ -53,7 +53,7 @@ def _verify_session_token(token: str, authorized_parties: list[str]) -> dict[str
     if not isinstance(claims.get("sub"), str) or not claims["sub"]:
         raise _unauthorized()
     azp = claims.get("azp")
-    if authorized_parties and azp not in authorized_parties:
+    if not authorized_parties or azp not in authorized_parties:
         raise _unauthorized()
     return claims
 
