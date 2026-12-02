@@ -241,9 +241,10 @@ def validate_outreach_draft(
         findings.append({"code": "invalid_subject"})
     if not isinstance(body, str) or not body.strip() or len(body) > 8000:
         findings.append({"code": "invalid_body"})
-    if isinstance(body, str):
+    if isinstance(body, str) or isinstance(subject, str):
+        searchable_text = f"{subject or ''}\n{body or ''}"
         # A draft is not review-ready while template tokens remain unresolved.
-        if re.search(r"\[[^\]]+\]|<\s*(?:company|name|recipient)[^>]*>", body, re.IGNORECASE):
+        if re.search(r"\[[^\]]+\]|<\s*(?:company|name|recipient)[^>]*>", searchable_text, re.IGNORECASE):
             findings.append({"code": "unresolved_template_placeholder"})
         # Catch the specific malformed congratulatory construction that can
         # result from attaching a finite verb to a possessive noun phrase.
