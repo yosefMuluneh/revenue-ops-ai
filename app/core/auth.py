@@ -84,7 +84,6 @@ async def _clerk_profile(user_id: str) -> dict[str, Any]:
 
 
 async def get_current_workspace(
-    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: AsyncSession = Depends(get_db),
 ) -> WorkspaceContext:
