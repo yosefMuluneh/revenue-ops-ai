@@ -47,6 +47,7 @@ class AgentRunWorker:
         while True:
             await asyncio.sleep(interval)
             async with self.session_factory() as session:
+                session.sync_session.info["worker_mode"] = True
                 renewed = await self.repository_factory(session).renew_lease(
                     run_id,
                     lease_token,
@@ -62,6 +63,7 @@ class AgentRunWorker:
     async def run_once(self) -> bool:
         """Execute at most one run. Return False when the queue is empty."""
         async with self.session_factory() as session:
+            session.sync_session.info["worker_mode"] = True
             claimed = await self.repository_factory(session).claim_next_run(
                 lease_seconds=self.lease_seconds,
             )
@@ -90,6 +92,7 @@ class AgentRunWorker:
                 run.attempt_count,
             )
             async with self.session_factory() as session:
+                session.sync_session.info["worker_mode"] = True
                 await self.repository_factory(session).release_claimed_run(
                     run.id,
                     lease_token,
@@ -109,6 +112,7 @@ class AgentRunWorker:
                 )
         else:
             async with self.session_factory() as session:
+                session.sync_session.info["worker_mode"] = True
                 completed = await self.repository_factory(
                     session
                 ).complete_claimed_run(
