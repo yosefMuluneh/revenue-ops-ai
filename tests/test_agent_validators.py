@@ -426,3 +426,58 @@ class AgentEvidenceValidatorTests(TestCase):
             [item["code"] for item in result["findings"]],
         )
 
+
+
+    def test_rejects_budgeting_space_and_resource_allocation_inference(self):
+        financial_source = {
+            **self.sources[0],
+            "category": "financials",
+            "title": "Example Corp reports revenue growth",
+            "snippet": "Example Corp fiscal first-quarter revenue rose 19% to $92.28 billion.",
+        }
+        candidate = {
+            **self.candidate,
+            "trigger": financial_source["snippet"],
+            "why_relevant": (
+                "Strong top-line growth may create budgeting space for complementary solutions."
+            ),
+            "conversation_angle": (
+                "How are you planning to allocate resources to leverage the company's offerings?"
+            ),
+        }
+
+        result = validate_opportunities([candidate], [financial_source])
+
+        self.assertEqual(result["accepted"], [])
+        self.assertIn(
+            "unsupported_commercial_inference",
+            result["rejected"][0]["reasons"],
+        )
+
+    def test_rejects_inferred_consulting_demand_and_partnership_resource_benefit(self):
+        strategy_source = {
+            **self.sources[0],
+            "snippet": (
+                "Example Corp and Acme launched a global initiative to accelerate "
+                "AI adoption across enterprise customers."
+            ),
+        }
+        statement = strategy_source["snippet"]
+        draft = {
+            "subject": "Discussing your AI initiative",
+            "body": (
+                "Hi Example Corp team. " + statement
+                + " This could drive demand for consulting, implementation, or "
+                "data-centric solutions. Would your team benefit from the "
+                "partnership's resources?"
+            ),
+            "claims": [{"statement": statement, "source_ids": ["S01"]}],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], [strategy_source])
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "unsupported_commercial_inference",
+            [item["code"] for item in result["findings"]],
+        )
