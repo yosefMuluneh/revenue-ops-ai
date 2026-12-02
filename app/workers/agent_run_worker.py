@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.repositories.agent_run_repo import AgentRunRepository
+from app.services.agent_workflow import AgentWorkflowValidationError
 
 
 RunHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -79,7 +80,10 @@ class AgentRunWorker:
             result = await self.handler(run_context)
             if not isinstance(result, dict):
                 raise TypeError("Agent run handler must return a dictionary.")
-        except Exception:
+        except Exception as exc:
+            deterministic_validation_failure = isinstance(
+                exc, AgentWorkflowValidationError
+            )
             self.logger.exception(
                 "Agent run execution failed; run_id=%s attempt=%s",
                 run.id,
@@ -89,11 +93,19 @@ class AgentRunWorker:
                 await self.repository_factory(session).release_claimed_run(
                     run.id,
                     lease_token,
-                    error_code="worker_execution_error",
+                    error_code=(
+                        "workflow_validation_failed"
+                        if deterministic_validation_failure
+                        else "worker_execution_error"
+                    ),
                     safe_error_message=(
-                        "The workflow attempt failed. It will be retried "
+                        "Generated content failed deterministic validation and "
+                        "requires a workflow or prompt correction."
+                        if deterministic_validation_failure
+                        else "The workflow attempt failed. It will be retried "
                         "when attempts remain."
                     ),
+                    retryable=not deterministic_validation_failure,
                 )
         else:
             async with self.session_factory() as session:
