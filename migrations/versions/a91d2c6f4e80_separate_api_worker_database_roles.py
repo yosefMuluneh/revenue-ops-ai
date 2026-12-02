@@ -34,7 +34,7 @@ def upgrade() -> None:
                 RAISE EXCEPTION 'revops_worker must be NOSUPERUSER and BYPASSRLS';
             END IF;
         END;
-        $;
+        $$;
         """
     )
 
@@ -48,7 +48,7 @@ def upgrade() -> None:
             EXECUTE 'GRANT CONNECT ON DATABASE '
                 || quote_ident(current_database())
                 || ' TO revops_app, revops_worker';
-        END
+        END;
         $$;
         """
     )
