@@ -234,13 +234,25 @@ def validate_opportunities(
             source_ids = []
 
         supporting_ids = []
+        source_checks: list[dict[str, Any]] = []
         if isinstance(trigger, str) and trigger.strip() and source_ids:
             for source_id in source_ids:
                 source = source_by_id.get(source_id)
                 if source is None:
                     reasons.append("unknown_source_id")
+                    source_checks.append({
+                        "source_id": source_id,
+                        "supported": False,
+                        "reason": "unknown_source_id",
+                    })
                     continue
-                if _source_supports_claim(trigger, source):
+                supported = _source_supports_claim(trigger, source)
+                source_checks.append({
+                    "source_id": source_id,
+                    "supported": supported,
+                    "reason": None if supported else "trigger_not_supported_by_source",
+                })
+                if supported:
                     supporting_ids.append(source_id)
                 else:
                     reasons.append("trigger_not_supported_by_source")
@@ -257,9 +269,19 @@ def validate_opportunities(
             reasons.append("no_supporting_evidence")
 
         if reasons:
+            # Preserve bounded model output for reviewer diagnostics. Previously
+            # the API exposed only a title and reason codes, making false negatives
+            # impossible to distinguish from genuinely unsupported triggers.
             rejected.append({
                 "opportunity_id": opportunity_id if isinstance(opportunity_id, str) else None,
-                "title": title if isinstance(title, str) else None,
+                "title": title[:160] if isinstance(title, str) else None,
+                "trigger": trigger[:600] if isinstance(trigger, str) else None,
+                "why_relevant": why_relevant[:600] if isinstance(why_relevant, str) else None,
+                "conversation_angle": (
+                    conversation_angle[:600] if isinstance(conversation_angle, str) else None
+                ),
+                "source_ids": source_ids[:10] if isinstance(source_ids, list) else [],
+                "source_checks": source_checks,
                 "reasons": sorted(set(reasons)),
             })
             continue
