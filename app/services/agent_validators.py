@@ -27,6 +27,8 @@ def _contains_unsupported_commercial_inference(value: str) -> bool:
         r"\b(?:potential|available|additional|greater|more)\s+(?:budget|spending\s+capacity|investment\s+capacity|financial\s+headroom)\b",
         r"\b(?:budget|spending\s+capacity|investment\s+capacity)\b.{0,60}\b(?:available|availability|for\s+(?:further|additional|new))\b",
         r"\bcapacity\s+to\s+invest\b",
+        r"\bbudget(?:ing)?\s+(?:space|headroom|capacity)\b",
+        r"\ballocat(?:e|es|ed|ing)\s+(?:more\s+)?resources?\b.{0,100}\b(?:leverage|accelerat|expand|scale)\b",
         # Unsupported inference that a named partnership grants access or a route to market.
         r"\bco[ -]?sell(?:ing)?\b",
         r"\bjoint\s+go[ -]?to[ -]?market\b",
@@ -47,6 +49,10 @@ def _contains_unsupported_commercial_inference(value: str) -> bool:
         r"(?:valuable|add\s+value|needed|useful|welcome)\b",
         r"\bwhere\b.{0,100}\b(?:additional|outside|external)\s+"
         r"(?:expertise|capabilities|support)\b",
+        r"\b(?:could|may|might|will)\s+drive\s+demand\s+for\b.{0,120}\b(?:consulting|implementation|data[ -]?centric|technology|professional)\s+(?:solutions?|services?)\b",
+        r"\bdemand\s+for\b.{0,120}\b(?:consulting|implementation|data[ -]?centric)\s+(?:solutions?|services?)\b",
+        r"\bbenefit\s+from\b.{0,80}\b(?:partnership|initiative)\b.{0,40}\bresources?\b",
+        r"\b(?:partnership|initiative)['’]s?\s+resources?\b",
     )
     return any(re.search(pattern, value, re.IGNORECASE) for pattern in patterns)
 
