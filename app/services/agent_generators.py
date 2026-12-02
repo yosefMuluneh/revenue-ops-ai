@@ -245,6 +245,17 @@ RULES:
 - Keep interpretation and questions clearly phrased as possibilities.
 - Do not include citations or source IDs in the email body itself.
 - Use a professional, natural tone, a concise subject, and a low-friction CTA.
+- Write idiomatic, grammatically complete sentences. Read the entire email aloud
+  mentally and revise awkward constructions before returning it.
+- Integrate facts as natural noun phrases. For example, write "Congratulations
+  on the strong first-quarter results. Revenue rose 19%..." rather than
+  "Congratulations on Microsoft's revenue rose 19%...".
+- Do not use "Congratulations on [company]'s [metric] rose/grew/increased";
+  that construction is ungrammatical. Do not force a congratulatory opening.
+- Never leave template placeholders such as [Company], [Your Name], [Recipient],
+  or angle-bracketed names in the subject or body. Use the supplied company name
+  where appropriate, greet a generic team if no recipient name is known, and
+  omit the sender name rather than inventing or leaving a placeholder.
 - Do not include bullet points or a fabricated recipient name.
 
 Return only a JSON object in this exact shape:
