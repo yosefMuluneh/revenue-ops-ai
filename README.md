@@ -50,10 +50,10 @@ If the evidence is weak, stale, malformed, or does not support an opportunity, t
 | Layer | Responsibility |
 |---|---|
 | React + TypeScript | Responsive workspace, company dossiers, evidence inspection, run review and decisions |
-| FastAPI | Versioned research, lead, outreach and agent-run endpoints |
+| Clerk + FastAPI | Google OAuth, signed session verification, and protected versioned API endpoints |
 | LangGraph | Bounded, typed orchestration of the sales workflow |
 | Agent services | LLM generation adapters and deterministic evidence validators |
-| PostgreSQL / SQLAlchemy | Leads, immutable run snapshots, results and durable queue state |
+| PostgreSQL / SQLAlchemy | Workspace-owned leads, immutable run snapshots, results, durable queue and row-level security |
 | Worker process | Lease-based claiming, heartbeat, retries and graph execution |
 | LangSmith | Optional tracing with privacy-conscious configuration |
 | Evaluation | Offline research benchmark and regression tests |
@@ -78,7 +78,7 @@ Google OAuth is provided by Clerk. FastAPI verifies Clerk session tokens and res
 
 ## Run locally (Windows PowerShell)
 
-Requirements: Python 3.11+, PostgreSQL 15+, and uv.
+Requirements: Python 3.11+, PostgreSQL 15+, Node.js 20+, npm, and uv.
 
     uv sync
     Copy-Item .env.example .env
