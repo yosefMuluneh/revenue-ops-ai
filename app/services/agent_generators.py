@@ -90,6 +90,11 @@ class AgentGenerationService:
             return False
         return ResearchService._is_stale_publication(source)
 
+    @staticmethod
+    def _normalize_generated_text(value: str) -> str:
+        """Repair provider text encoding and normalize generated typography."""
+        return ResearchService._normalize_statement(value)
+
     async def _request_json(self, prompt: str, *, operation: str) -> dict[str, Any]:
         try:
             with langsmith_trace_context():
@@ -196,7 +201,17 @@ Do not include Markdown or any additional keys.
             raise AgentGenerationError("The model returned an invalid opportunity list.")
         if any(not isinstance(item, dict) for item in opportunities):
             raise AgentGenerationError("The model returned a malformed opportunity.")
-        return opportunities
+
+        text_fields = ("title", "trigger", "why_relevant", "conversation_angle")
+        normalized: list[dict[str, Any]] = []
+        for opportunity in opportunities:
+            item = dict(opportunity)
+            for field in text_fields:
+                value = item.get(field)
+                if isinstance(value, str):
+                    item[field] = self._normalize_generated_text(value)
+            normalized.append(item)
+        return normalized
 
     async def generate_outreach(
         self,
@@ -245,6 +260,8 @@ RULES:
 - Keep interpretation and questions clearly phrased as possibilities.
 - Do not include citations or source IDs in the email body itself.
 - Use a professional, natural tone, a concise subject, and a low-friction CTA.
+- Use ordinary ASCII apostrophes, hyphens, quotation marks, and spaces. Do not emit
+  curly quotes, typographic dashes, non-breaking spaces, or other decorative typography.
 - Write idiomatic, grammatically complete sentences. Read the entire email aloud
   mentally and revise awkward constructions before returning it.
 - Integrate facts as natural noun phrases. For example, write "Congratulations
@@ -283,4 +300,16 @@ assertions. Do not include Markdown or additional keys.
             or any(not isinstance(claim, dict) for claim in claims)
         ):
             raise AgentGenerationError("The model returned a malformed outreach draft.")
-        return {"subject": subject, "body": body, "claims": claims}
+        normalized_claims: list[dict[str, Any]] = []
+        for claim in claims:
+            item = dict(claim)
+            statement = item.get("statement")
+            if isinstance(statement, str):
+                item["statement"] = self._normalize_generated_text(statement)
+            normalized_claims.append(item)
+
+        return {
+            "subject": self._normalize_generated_text(subject),
+            "body": self._normalize_generated_text(body),
+            "claims": normalized_claims,
+        }
