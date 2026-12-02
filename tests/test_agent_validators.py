@@ -359,6 +359,53 @@ class AgentEvidenceValidatorTests(TestCase):
             result["rejected"][0]["reasons"],
         )
 
+    def test_rejects_opportunity_that_assumes_additional_expertise_is_wanted(self):
+        strategy_source = {
+            **self.sources[0],
+            "snippet": (
+                "Example Corp and Acme launched a global initiative to accelerate "
+                "AI adoption across enterprise customers."
+            ),
+        }
+        candidate = {
+            **self.candidate,
+            "trigger": strategy_source["snippet"],
+            "why_relevant": (
+                "The initiative creates potential collaboration points for "
+                "technology and consulting firms."
+            ),
+            "conversation_angle": (
+                "Ask where additional expertise might be valuable."
+            ),
+        }
+
+        result = validate_opportunities([candidate], [strategy_source])
+
+        self.assertEqual(result["accepted"], [])
+        self.assertIn(
+            "unsupported_commercial_inference",
+            result["rejected"][0]["reasons"],
+        )
+
+    def test_rejects_outreach_that_implies_demand_for_additional_expertise(self):
+        statement = self.candidate["trigger"]
+        draft = {
+            "subject": "Exploring your AI initiative",
+            "body": (
+                "Hi Example Corp team. " + statement
+                + " Where might additional expertise add value as you scale AI?"
+            ),
+            "claims": [{"statement": statement, "source_ids": ["S01"]}],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], self.sources)
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "unsupported_commercial_inference",
+            [item["code"] for item in result["findings"]],
+        )
+
     def test_rejects_outreach_that_assumes_access_to_partnership_resources(self):
         statement = self.candidate["trigger"]
         draft = {
