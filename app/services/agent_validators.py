@@ -19,6 +19,18 @@ def _text_requires_normalization(value: str) -> bool:
     return ResearchService._normalize_statement(value) != value
 
 
+def _contains_unsupported_commercial_inference(value: str) -> bool:
+    """Flag sales-intent claims that are not established by company evidence."""
+    patterns = (
+        r"\b(?:external|third.party|outside)\s+(?:vendors?|providers?|partners?)\b",
+        r"\b(?:vendors?|providers?)\s+(?:could|can|may|might)\s+help\b",
+        r"\b(?:potential|growing|strong|clear)\s+interest\s+(?:in|for)\s+(?:expanding|additional|new|external)\b",
+        r"\bopening\s+doors?\s+to\s+(?:technology\s+)?(?:vendors?|providers?|partners?)\b",
+        r"\b(?:buying|purchase|procurement)\s+intent\b",
+    )
+    return any(re.search(pattern, value, re.IGNORECASE) for pattern in patterns)
+
+
 def _normalize_sources(
     sources: list[dict[str, Any]],
 ) -> tuple[dict[str, ResearchSource], list[str]]:
@@ -207,6 +219,12 @@ def validate_opportunities(
                 else:
                     reasons.append("trigger_not_supported_by_source")
 
+        if any(
+            isinstance(value, str) and _contains_unsupported_commercial_inference(value)
+            for value in (why_relevant, conversation_angle)
+        ):
+            reasons.append("unsupported_commercial_inference")
+
         if source_errors:
             reasons.extend(source_errors)
         if not supporting_ids:
@@ -273,6 +291,10 @@ def validate_outreach_draft(
             re.IGNORECASE | re.DOTALL,
         ):
             findings.append({"code": "awkward_congratulatory_construction"})
+    if isinstance(body, str) and _contains_unsupported_commercial_inference(body):
+        findings.append({"code": "unsupported_commercial_inference"})
+    if isinstance(subject, str) and _contains_unsupported_commercial_inference(subject):
+        findings.append({"code": "unsupported_commercial_inference"})
     if not isinstance(claims, list) or not claims:
         findings.append({"code": "missing_claims"})
         claims = []
