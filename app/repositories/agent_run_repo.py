@@ -95,9 +95,10 @@ class AgentRunRepository:
         return list(result.scalars().all())
 
     async def get_by_idempotency_key(self, key: str) -> AgentRun | None:
-        result = await self.session.execute(
-            select(AgentRun).where(AgentRun.idempotency_key == key)
-        )
+        statement = select(AgentRun).where(AgentRun.idempotency_key == key)
+        if self.workspace_id is not None:
+            statement = statement.where(AgentRun.workspace_id == self.workspace_id)
+        result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
     async def create_run(
