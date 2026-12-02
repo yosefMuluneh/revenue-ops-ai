@@ -258,7 +258,7 @@ def validate_outreach_draft(
         # Without a known sender identity, a dangling complimentary close is
         # an unfinished draft even when no explicit placeholder remains.
         if isinstance(body, str) and re.search(
-            r"(?:^|\\n)\\s*(?:best regards|kind regards|regards|sincerely|thanks|thank you),?\\s*$",
+            r"(?:^|\n)\s*(?:best regards|kind regards|regards|sincerely|thanks|thank you),?\s*$",
             body,
             re.IGNORECASE,
         ):
