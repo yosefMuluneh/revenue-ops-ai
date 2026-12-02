@@ -18,7 +18,7 @@ type View = "Overview" | "Companies" | "Agent review";
 async function request<T>(path: string, getToken: () => Promise<string | null>, init?: RequestInit): Promise<T> {
   const token = await getToken();
   if (!token) throw new Error("Your session has expired. Please sign in again.");
-  const response = await fetch(`${API}/${path.replace(/^\\//, "")}`, {
+  const response = await fetch(`${API}/${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
