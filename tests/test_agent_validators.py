@@ -131,6 +131,28 @@ class AgentEvidenceValidatorTests(TestCase):
             [item["code"] for item in result["findings"]],
         )
 
+    def test_rejected_opportunity_includes_candidate_details_and_source_checks(self):
+        candidate = {
+            **self.candidate,
+            "why_relevant": (
+                "The initiative creates potential collaboration points for "
+                "technology and consulting firms."
+            ),
+        }
+
+        result = validate_opportunities([candidate], self.sources)
+
+        self.assertEqual(result["accepted"], [])
+        rejected = result["rejected"][0]
+        self.assertEqual(rejected["trigger"], candidate["trigger"])
+        self.assertEqual(rejected["why_relevant"], candidate["why_relevant"])
+        self.assertEqual(rejected["conversation_angle"], candidate["conversation_angle"])
+        self.assertEqual(
+            rejected["source_checks"],
+            [{"source_id": "S01", "supported": True, "reason": None}],
+        )
+        self.assertIn("unsupported_commercial_inference", rejected["reasons"])
+
     def test_rejects_unknown_source_id(self):
         candidate = {**self.candidate, "source_ids": ["S99"]}
 
@@ -138,6 +160,10 @@ class AgentEvidenceValidatorTests(TestCase):
 
         self.assertEqual(result["accepted"], [])
         self.assertIn("unknown_source_id", result["rejected"][0]["reasons"])
+        self.assertEqual(
+            result["rejected"][0]["source_checks"],
+            [{"source_id": "S99", "supported": False, "reason": "unknown_source_id"}],
+        )
 
     def test_rejects_trigger_not_supported_by_source(self):
         candidate = {
