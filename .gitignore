@@ -10,11 +10,15 @@ wheels/
 .venv/
 
 # Environment variables and local secrets
-.env
-.env.*
 !.env.example
 
 # Test and coverage artifacts
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Node / Vite frontend
+node_modules/
+frontend/web/node_modules/
+frontend/web/dist/
+config.bat

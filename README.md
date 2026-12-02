@@ -1,48 +1,87 @@
 # Revenue Ops AI
 
-An AI-assisted revenue operations application for researching prospective companies, storing lead intelligence, and drafting personalized outreach.
+An evidence-led revenue intelligence workspace that turns public company signals into structured research and human-reviewed outreach drafts.
 
-## Current architecture
+**Built with:** React · TypeScript · Vite · Python · FastAPI · PostgreSQL · LangGraph · Groq-compatible LLM API · Serper · LangSmith
 
-- **API:** FastAPI, with versioned routes under `/api/v1`.
-- **Persistence:** PostgreSQL through SQLAlchemy's async ORM.
-- **Schema management:** Alembic migrations.
-- **Research and generation:** OpenAI-compatible client configured for Groq, plus Serper web search.
-- **Dashboard:** Streamlit frontend in `frontend/main.py`.
-- **Runtime:** Docker Compose for the API, dashboard, and PostgreSQL.
+> This is a portfolio engineering project. It demonstrates a bounded AI workflow with source provenance, deterministic guardrails, durable execution, and a human review point. It is not an autonomous sales agent: it does not send email or write to a CRM.
 
-### Request flow
+## Product
 
-1. The dashboard submits a company and industry to `POST /api/v1/research/`.
-2. The research service runs three targeted Serper searches concurrently.
-3. Search records retain category, title, URL, snippet, provider publication date when available, and retrieval timestamp.
-4. The synthesis step receives only successfully retrieved evidence. If every search fails, the request stops rather than asking the model to rely on internal knowledge.
-5. The lead repository stores both the generated dossier and structured source records in PostgreSQL.
-6. The dashboard loads leads from `GET /api/v1/leads/`.
-7. A user can request an outreach draft through `POST /api/v1/outreach/{lead_id}/generate-email`.
+The React workspace has three practical areas:
 
-Search requests use a configurable timeout and bounded exponential-backoff retries. Partial search failure is tolerated when at least one query returns usable evidence; complete search failure is reported as an upstream error.
+- **Overview** — an editorial operations view of researched companies, workflow activity and pending decisions.
+- **Lead research** — inspect a company dossier and its source register, generate a conventional draft, or queue the evidence-backed agent workflow.
+- **Agent runs** — follow execution, inspect accepted and rejected opportunity hypotheses, review the draft and validation findings, then record an approval or rejection.
 
-Dynamic research planning, iterative evidence sufficiency checks, claim-level citation validation, and privacy-conscious LangSmith observability are implemented. Stage 4 adds a versioned offline benchmark with adversarial synthetic fixtures and two human-reviewed public-source cases based on official Microsoft and NVIDIA investor-relations releases. The public-source cases retain source provenance and reviewer notes and are included in canonical benchmark version 1.2.0. Run the full benchmark with `uv run python -m app.evaluation`. See [Research evaluation](docs/research-evaluation.md) for metrics, benchmark format, usage, and limitations.
+The interface uses a restrained, editorial B2B visual system. Evidence, workflow state and review decisions take priority over decorative AI effects.
 
-## Requirements
+## Workflow
 
-- Python 3.11+
-- PostgreSQL 15+
-- [uv](https://docs.astral.sh/uv/)
-- A Groq API key
-- A Serper API key
+```mermaid
+flowchart TD
+    A[Research a company] --> B[Search and synthesize public evidence]
+    B --> C[Persist dossier and source records]
+    C --> D[Queue agent run]
+    D --> E[PostgreSQL queue and worker]
+    E --> F[Bounded LangGraph workflow]
+    F --> G[Audit evidence]
+    G --> H[Generate opportunity hypotheses]
+    H --> I[Deterministic validation]
+    I --> J{Any supported opportunity?}
+    J -- No --> K[Persist insufficient-evidence result]
+    J -- Yes --> L[Generate outreach draft]
+    L --> M[Validate draft claims]
+    M --> N[Await human review]
+    K --> N
+    N --> O[Approve or reject]
+```
 
-## Local setup (Windows PowerShell)
+1. Research uses targeted web search and stores a dossier plus structured source records.
+2. Starting an agent run captures an immutable snapshot of that research.
+3. A separate worker claims the durable PostgreSQL job and executes a finite LangGraph workflow.
+4. The workflow audits evidence, proposes up to three opportunities, validates factual triggers, and only drafts outreach when an opportunity is accepted.
+5. The run pauses for human review. Approval records a decision only; it never sends an email.
 
-From the repository root:
+If the evidence is weak, stale, malformed, or does not support an opportunity, the workflow can finish with `insufficient_evidence` and no draft. That is an intentional safe outcome, not a generation failure.
+
+## Architecture
+
+| Layer | Responsibility |
+|---|---|
+| React + TypeScript | Responsive workspace, company dossiers, evidence inspection, run review and decisions |
+| FastAPI | Versioned research, lead, outreach and agent-run endpoints |
+| LangGraph | Bounded, typed orchestration of the sales workflow |
+| Agent services | LLM generation adapters and deterministic evidence validators |
+| PostgreSQL / SQLAlchemy | Leads, immutable run snapshots, results and durable queue state |
+| Worker process | Lease-based claiming, heartbeat, retries and graph execution |
+| LangSmith | Optional tracing with privacy-conscious configuration |
+| Evaluation | Offline research benchmark and regression tests |
+
+### Reliability choices
+
+- PostgreSQL queue with `FOR UPDATE SKIP LOCKED`; no Redis/Celery dependency.
+- Lease expiry, heartbeat renewal, fencing tokens and bounded retries.
+- Immutable evidence snapshots so a later research refresh cannot silently change the basis of a run.
+- Idempotent run creation and explicit lifecycle transitions.
+- Model output is not trusted to select tools or decide workflow state.
+- No network calls while database transactions are held open.
+- No email sending, CRM mutation, or autonomous browsing in the agent workflow.
+
+### Important limitation
+
+The validators combine source-ID/provenance checks, lexical overlap, numeric support, freshness and event/reporting-period rules. They are deterministic guardrails, not semantic entailment. Human review remains necessary. The application also has no authentication layer, so the approval endpoint is a recorded workflow decision—not a production authorization boundary.
+
+## Run locally (Windows PowerShell)
+
+Requirements: Python 3.11+, PostgreSQL 15+, and [uv](https://docs.astral.sh/uv/).
 
 ```powershell
 uv sync
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and provide valid credentials and a local PostgreSQL database URL. Create the database before running migrations.
+Configure the database and provider credentials in `.env`:
 
 ```env
 DATABASE_URL=postgresql+asyncpg://postgres:your_password@localhost:5432/revops_ai
@@ -51,12 +90,10 @@ MODEL_NAME=openai/gpt-oss-120b
 SERPER_API_KEY=your_serper_api_key
 DB_ECHO=false
 LOG_LEVEL=INFO
-RESEARCH_TIMEOUT_SECONDS=10
-RESEARCH_MAX_RETRIES=2
-RESEARCH_RETRY_BASE_DELAY=0.5
+LANGSMITH_TRACING_ENABLED=false
 ```
 
-Apply the database schema using Alembic:
+Apply migrations:
 
 ```powershell
 uv run alembic upgrade head
@@ -65,64 +102,92 @@ uv run alembic upgrade head
 Start the API in one PowerShell window:
 
 ```powershell
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
-Start the dashboard in another:
+Start the worker in a second window:
+
+```powershell
+uv run python -m app.workers
+```
+
+Start the dashboard in a third:
 
 ```powershell
 uv run streamlit run frontend/main.py
 ```
 
-Open:
-- API docs: http://localhost:8000/docs
-- Liveness: http://localhost:8000/health
-- Readiness: http://localhost:8000/health/ready
-- Dashboard: http://localhost:8501
+Open the dashboard at http://localhost:8501 and API docs at http://localhost:8000/docs.
 
-## Docker Compose
-
-Set the provider API keys in `.env`, then run:
+For Docker Compose, configure `.env` and run:
 
 ```powershell
 docker compose up --build
-```
-
-The Compose configuration supplies the database URL for the backend service. Apply migrations inside the backend container before using the API:
-
-```powershell
 docker compose exec backend uv run alembic upgrade head
 ```
 
-## Tests
+The worker is a separate process; run it with the same environment and database configuration as the API.
 
-The test suite uses Python's standard-library `unittest` runner:
+## Verify
+
+Run the full offline test suite:
 
 ```powershell
 uv run python -m unittest discover -s tests -t . -v
 ```
 
-Tests use placeholder environment values and do not require live Groq, Serper, or PostgreSQL services.
+Run the canonical research regression benchmark:
 
-## Health checks
+```powershell
+uv run python -m app.evaluation
+```
 
-- `GET /health` is a liveness check. It confirms that the API process is responding.
-- `GET /health/ready` executes a lightweight database query and returns HTTP 503 when PostgreSQL is unavailable.
+The tests and benchmark use controlled fixtures and do not require live provider credentials or network access.
 
-The application does not create or mutate database tables during startup. Keep schema changes in Alembic migrations and apply them explicitly with `alembic upgrade head`.
+## API surface
 
-## Environment variables
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/v1/research/` | Research a company |
+| GET | `/api/v1/leads/` | List researched leads |
+| POST | `/api/v1/outreach/{lead_id}/generate-email` | Generate and save a conventional outreach draft |
+| POST | `/api/v1/agent-runs/` | Queue a run from an existing lead snapshot |
+| GET | `/api/v1/agent-runs/` | List runs; optional `lead_id`, `limit`, `offset` |
+| GET | `/api/v1/agent-runs/{run_id}` | Read run state and result |
+| POST | `/api/v1/agent-runs/{run_id}/approve` | Record approval of a validated draft |
+| POST | `/api/v1/agent-runs/{run_id}/reject` | Record rejection |
 
-| Variable | Required | Purpose |
-|---|---:|---|
-| `DATABASE_URL` | Yes | Async SQLAlchemy PostgreSQL URL; use `postgresql+asyncpg://...` |
-| `GROQ_API_KEY` | Yes | LLM provider credential |
-| `SERPER_API_KEY` | Yes | Serper web search credential |
-| `MODEL_NAME` | No | Model identifier; defaults to `openai/gpt-oss-120b` |
-| `DB_ECHO` | No | Enable SQLAlchemy SQL logging; defaults to `false` |
-| `LOG_LEVEL` | No | Application log level; defaults to `INFO` |
-| `RESEARCH_TIMEOUT_SECONDS` | No | Per-request search timeout; defaults to `10` |
-| `RESEARCH_MAX_RETRIES` | No | Number of retries for transient search failures; defaults to `2` |
-| `RESEARCH_RETRY_BASE_DELAY` | No | Base delay in seconds for exponential backoff; defaults to `0.5` |
+## Project structure
 
-Never commit a populated `.env` file or API credentials.
+```text
+app/
+  api/             FastAPI routes
+  core/            Configuration and database setup
+  evaluation/      Offline evaluation runner
+  models/          SQLAlchemy models
+  repositories/    Persistence and queue operations
+  schemas/         API and workflow contracts
+  services/        Research, generation, validation and orchestration
+  workers/         Standalone durable worker
+frontend/
+  main.py          Streamlit workspace
+docs/
+  research-evaluation.md
+  stage-5-agent-orchestration.md
+evals/
+  research/        Versioned benchmark fixtures
+tests/             Unit and API tests
+```
+
+## Portfolio highlights
+
+- Composed a real research capability into a bounded, typed LangGraph workflow.
+- Designed a durable PostgreSQL queue and standalone worker with leases, fencing and retries.
+- Added evidence-aware generation and deterministic validation around LLM output.
+- Implemented human-in-the-loop review with explicit lifecycle transitions.
+- Built an offline evaluation benchmark and privacy-conscious optional observability.
+- Kept the system understandable and runnable without introducing unnecessary infrastructure.
+
+## Security and configuration
+
+Never commit a populated `.env` file, API credentials, or private prospect data. LangSmith tracing is opt-in. The app is a local portfolio demonstration and should not be exposed publicly without authentication, authorization, rate limiting, and deployment hardening.

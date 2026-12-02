@@ -544,25 +544,39 @@ class ResearchService:
 
     @staticmethod
     def _normalize_statement(value: str) -> str:
-        """Repair common UTF-8-as-Latin-1 mojibake and normalize report typography."""
+        """Repair common UTF-8-as-CP1252/Latin-1 mojibake and normalize typography."""
         import unicodedata
 
         text = unicodedata.normalize("NFC", value)
 
-        # Recover UTF-8 bytes that were incorrectly decoded as Latin-1.
+        # Repair known truncated markers before whole-string decoding. A single
+        # truncated sequence can otherwise prevent valid CP1252 sequences elsewhere
+        # in the same sentence from being recovered.
+        text = text.replace("â¯", " ")
+        text = re.sub(r"(?i)([A-Za-z])âs\b", r"\1's", text)
+        text = re.sub(r"(?i)\bIâm\b", "I'm", text)
+
+        # Recover UTF-8 bytes that were incorrectly decoded as CP1252/Latin-1.
         # Repeat to handle text that passed through this mistake more than once.
         mojibake_markers = ("â", "Ã", "Â", "ð")
         for _ in range(2):
             if not any(marker in text for marker in mojibake_markers):
                 break
             try:
-                repaired = text.encode("latin-1").decode("utf-8")
+                # CP1252 is common in text pipelines that mis-decode UTF-8;
+                # it correctly handles punctuation bytes such as E2 80 99.
+                repaired = text.encode("cp1252").decode("utf-8")
             except (UnicodeEncodeError, UnicodeDecodeError):
-                break
+                try:
+                    repaired = text.encode("latin-1").decode("utf-8")
+                except (UnicodeEncodeError, UnicodeDecodeError):
+                    break
             if repaired == text:
                 break
             text = repaired
 
+        # Recover common truncated CP1252 mojibake where the continuation bytes
+        # were discarded before the text reached this service.
         # Some providers/terminal paths drop the continuation bytes after
         # the common UTF-8 en-dash marker, leaving strings such as "Fiveâyear".
         text = re.sub(r"â(?=[A-Za-z0-9])", "-", text)

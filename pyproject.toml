@@ -1,7 +1,7 @@
 [project]
 name = "revenue-ops-ai"
 version = "0.1.0"
-description = "Add your description here"
+description = "Evidence-led revenue intelligence with bounded AI workflows and human review"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
