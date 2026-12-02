@@ -68,65 +68,43 @@ If the evidence is weak, stale, malformed, or does not support an opportunity, t
 - No network calls while database transactions are held open.
 - No email sending, CRM mutation, or autonomous browsing in the agent workflow.
 
-### Important limitation
+### Evidence validation limitation
 
-The validators combine source-ID/provenance checks, lexical overlap, numeric support, freshness and event/reporting-period rules. They are deterministic guardrails, not semantic entailment. Human review remains necessary. The application also has no authentication layer, so the approval endpoint is a recorded workflow decision—not a production authorization boundary.
+The validators combine source-ID/provenance checks, lexical overlap, numeric support, freshness and event/reporting-period rules. They are deterministic guardrails, not semantic entailment. Human review remains necessary.
+
+## Authentication and data isolation
+
+Google OAuth is provided by Clerk. FastAPI verifies Clerk session tokens and resolves every request to a private workspace. Leads and agent runs are workspace-scoped in the repositories and protected by PostgreSQL row-level security. Existing records are preserved in a legacy workspace and assigned to the configured owner on first sign-in. See [Authentication and workspace isolation](docs/authentication-and-tenancy.md) for Clerk setup, environment variables, migration, and verification.
 
 ## Run locally (Windows PowerShell)
 
-Requirements: Python 3.11+, PostgreSQL 15+, and [uv](https://docs.astral.sh/uv/).
+Requirements: Python 3.11+, PostgreSQL 15+, and uv.
 
-```powershell
-uv sync
-Copy-Item .env.example .env
-```
+    uv sync
+    Copy-Item .env.example .env
+    Copy-Item frontend/web/.env.example frontend/web/.env.local
 
-Configure the database and provider credentials in `.env`:
-
-```env
-DATABASE_URL=postgresql+asyncpg://postgres:your_password@localhost:5432/revops_ai
-GROQ_API_KEY=your_groq_api_key
-MODEL_NAME=openai/gpt-oss-120b
-SERPER_API_KEY=your_serper_api_key
-DB_ECHO=false
-LOG_LEVEL=INFO
-LANGSMITH_TRACING_ENABLED=false
-```
+Configure the database, provider credentials, and Clerk backend settings in .env. Add your Clerk publishable key to frontend/web/.env.local. Set LEGACY_WORKSPACE_OWNER_EMAIL to the verified Google account that should receive existing records. Back up PostgreSQL before applying migrations.
 
 Apply migrations:
 
-```powershell
-uv run alembic upgrade head
-```
+    uv run alembic upgrade head
 
 Start the API in one PowerShell window:
 
-```powershell
-uv run uvicorn app.main:app --reload --port 8000
-```
+    uv run uvicorn app.main:app --reload --port 8001
 
 Start the worker in a second window:
 
-```powershell
-uv run python -m app.workers
-```
+    uv run python -m app.workers
 
-Start the dashboard in a third:
+Start the React workspace in a third terminal:
 
-```powershell
-uv run streamlit run frontend/main.py
-```
+    cd frontend/web
+    npm install
+    npm run dev
 
-Open the dashboard at http://localhost:8501 and API docs at http://localhost:8000/docs.
-
-For Docker Compose, configure `.env` and run:
-
-```powershell
-docker compose up --build
-docker compose exec backend uv run alembic upgrade head
-```
-
-The worker is a separate process; run it with the same environment and database configuration as the API.
+Open http://localhost:5173 and API docs at http://localhost:8001/docs. The legacy Streamlit UI remains available separately, but the React workspace is the primary authenticated interface.
 
 ## Verify
 
@@ -149,7 +127,7 @@ The tests and benchmark use controlled fixtures and do not require live provider
 | Method | Endpoint | Purpose |
 |---|---|---|
 | POST | `/api/v1/research/` | Research a company |
-| GET | `/api/v1/leads/` | List researched leads |
+| GET | `/api/v1/auth/me` | Resolve current account and workspace |\n| GET | `/api/v1/leads/` | List leads in the current workspace |
 | POST | `/api/v1/outreach/{lead_id}/generate-email` | Generate and save a conventional outreach draft |
 | POST | `/api/v1/agent-runs/` | Queue a run from an existing lead snapshot |
 | GET | `/api/v1/agent-runs/` | List runs; optional `lead_id`, `limit`, `offset` |
