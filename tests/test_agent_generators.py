@@ -164,6 +164,8 @@ class AgentGenerationServiceTests(IsolatedAsyncioTestCase):
         self.assertIn("grammatically complete sentences", prompt)
         self.assertIn("strong first-quarter results", prompt)
         self.assertIn("Never leave template placeholders", prompt)
+        self.assertIn("Do not treat revenue growth alone as evidence of buying intent", prompt)
+        self.assertIn("Do not add a complimentary close", prompt)
 
     async def test_normalizes_mojibake_in_generated_outreach_fields(self):
         opportunity = {
