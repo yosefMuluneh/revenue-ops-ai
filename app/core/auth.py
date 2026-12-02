@@ -40,7 +40,7 @@ def _verify_session_token(token: str, authorized_parties: list[str]) -> dict[str
     try:
         claims = jwt.decode(
             token,
-            settings.CLERK_JWT_KEY,
+            settings.CLERK_JWT_KEY.replace("\\\\n", "\\n"),
             algorithms=["RS256"],
             issuer=settings.CLERK_ISSUER,
             options={"require": ["sub", "exp", "iat", "iss"]},
