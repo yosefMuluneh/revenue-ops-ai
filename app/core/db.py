@@ -1,5 +1,6 @@
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
@@ -19,19 +20,47 @@ SessionLocal = async_sessionmaker(
 )
 
 
+def create_worker_session_factory() -> tuple[
+    AsyncEngine, async_sessionmaker[AsyncSession]
+]:
+    """Create the worker's separate database connection.
+
+    The worker role is provisioned independently and has BYPASSRLS only so it
+    can claim jobs across workspaces. Its SQL privileges are restricted to
+    SELECT/UPDATE on agent_runs. It must never share the API credentials.
+    """
+    worker_url = settings.WORKER_DATABASE_URL
+    if not worker_url:
+        raise RuntimeError(
+            "WORKER_DATABASE_URL is required to start the agent worker."
+        )
+    if worker_url == settings.DATABASE_URL:
+        raise RuntimeError(
+            "Worker and API database URLs must use separate database roles."
+        )
+
+    worker_engine = create_async_engine(worker_url, echo=settings.DB_ECHO)
+    worker_sessions = async_sessionmaker(
+        autocommit=False,
+        autoflush=False,
+        bind=worker_engine,
+        expire_on_commit=False,
+    )
+    return worker_engine, worker_sessions
+
+
 class Base(DeclarativeBase):
     pass
 
 
 @event.listens_for(Session, "after_begin")
 def apply_database_security_context(session, transaction, connection):
-    """Reapply transaction-local RLS context after every commit/rollback."""
-    if session.info.get("worker_mode"):
-        connection.execute(text("SELECT set_config('app.worker_mode', 'true', true)"))
-    elif session.info.get("workspace_id"):
+    """Apply only the authenticated workspace to each API transaction."""
+    workspace_id = session.info.get("workspace_id")
+    if workspace_id:
         connection.execute(
             text("SELECT set_config('app.workspace_id', :workspace_id, true)"),
-            {"workspace_id": session.info["workspace_id"]},
+            {"workspace_id": workspace_id},
         )
 
 
