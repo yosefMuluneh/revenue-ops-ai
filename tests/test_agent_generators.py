@@ -174,8 +174,8 @@ class AgentGenerationServiceTests(IsolatedAsyncioTestCase):
         self.set_response({
             "subject": "A thought about Example Corpâ€™s platform",
             "body": (
-                "Hi Example Corp team. Iâ€™d welcome a conversation. "
-                + factual_statement
+                "Hi Example Corp team. Iâm interested in the $92.28â¯billion figure. "
+                "Iâ€™d welcome a conversation. " + factual_statement
             ),
             "claims": [{
                 "statement": factual_statement,
@@ -188,6 +188,8 @@ class AgentGenerationServiceTests(IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(result["subject"], "A thought about Example Corp's platform")
+        self.assertIn("I'm interested", result["body"])
+        self.assertIn("$92.28 billion", result["body"])
         self.assertIn("I'd welcome", result["body"])
         self.assertNotIn("â", result["body"])
 
