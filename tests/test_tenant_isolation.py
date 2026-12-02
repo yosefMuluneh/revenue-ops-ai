@@ -59,13 +59,12 @@ class TenantRepositoryScopeTests(unittest.IsolatedAsyncioTestCase):
             "workspace-a",
         )
 
-    def test_worker_context_is_distinct_from_user_workspace_context(self):
+    def test_worker_mode_flag_cannot_enable_database_bypass(self):
         session = MagicMock()
-        session.info = {"worker_mode": True, "workspace_id": "workspace-a"}
+        session.info = {"worker_mode": True}
         connection = MagicMock()
         apply_database_security_context(session, None, connection)
-        self.assertIn("app.worker_mode", str(connection.execute.call_args.args[0]))
-        self.assertNotIn("workspace_id", connection.execute.call_args.kwargs.get("params", {}))
+        connection.execute.assert_not_called()
 
 
 if __name__ == "__main__":
