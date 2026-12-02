@@ -7,7 +7,7 @@ from app.workers.agent_run_worker import AgentRunWorker
 
 class SessionContext:
     async def __aenter__(self):
-        return object()
+        return SimpleNamespace(sync_session=SimpleNamespace(info={}))
 
     async def __aexit__(self, exc_type, exc, traceback):
         return False
