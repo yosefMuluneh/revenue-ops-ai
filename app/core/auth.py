@@ -103,6 +103,8 @@ async def get_current_workspace(
 
     user = await db.get(User, user_id)
     if user is None:
+        # Release the initial lookup transaction before calling Clerk over HTTP.
+        await db.rollback()
         profile = await _clerk_profile(user_id)
         await db.execute(
             pg_insert(User)
