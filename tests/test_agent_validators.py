@@ -90,6 +90,47 @@ class AgentEvidenceValidatorTests(TestCase):
             result["rejected"][0]["reasons"],
         )
 
+    def test_rejects_opportunity_that_infers_vendor_demand_from_evidence(self):
+        financial_source = {
+            **self.sources[0],
+            "category": "financials",
+            "title": "Example Corp reports revenue growth",
+            "snippet": "Example Corp fiscal first-quarter revenue rose 19% to $92.28 billion.",
+        }
+        candidate = {
+            **self.candidate,
+            "trigger": financial_source["snippet"],
+            "why_relevant": "The result creates potential interest in expanding enterprise engagements.",
+            "conversation_angle": "Ask where external vendors could contribute to further growth.",
+        }
+
+        result = validate_opportunities([candidate], [financial_source])
+
+        self.assertEqual(result["accepted"], [])
+        self.assertIn(
+            "unsupported_commercial_inference",
+            result["rejected"][0]["reasons"],
+        )
+
+    def test_rejects_outreach_that_suggests_unsupported_vendor_demand(self):
+        statement = self.candidate["trigger"]
+        draft = {
+            "subject": "A thought on your new platform",
+            "body": (
+                "Hi Example Corp team. " + statement
+                + " I wonder whether external vendors could help accelerate adoption."
+            ),
+            "claims": [{"statement": statement, "source_ids": ["S01"]}],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], self.sources)
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "unsupported_commercial_inference",
+            [item["code"] for item in result["findings"]],
+        )
+
     def test_rejects_unknown_source_id(self):
         candidate = {**self.candidate, "source_ids": ["S99"]}
 
