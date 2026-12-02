@@ -87,6 +87,42 @@ class AgentRunWorkerTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
 
+    async def test_validation_failure_is_terminal_and_not_retried(self):
+        from app.services.agent_workflow import AgentWorkflowValidationError
+
+        run = SimpleNamespace(
+            id="run-validation",
+            lead_id=13,
+            attempt_count=1,
+            input_snapshot={"company": "Example"},
+        )
+        self.repository.claim_next_run = AsyncMock(
+            return_value=(run, "lease-token")
+        )
+        self.repository.release_claimed_run = AsyncMock(return_value=True)
+        handler = AsyncMock(
+            side_effect=AgentWorkflowValidationError("validation failed")
+        )
+        worker = AgentRunWorker(
+            self.session_factory,
+            handler,
+            repository_factory=self.repository_factory,
+        )
+
+        worked = await worker.run_once()
+
+        self.assertTrue(worked)
+        self.repository.release_claimed_run.assert_awaited_once_with(
+            "run-validation",
+            "lease-token",
+            error_code="workflow_validation_failed",
+            safe_error_message=(
+                "Generated content failed deterministic validation and "
+                "requires a workflow or prompt correction."
+            ),
+            retryable=False,
+        )
+
     async def test_run_once_returns_false_when_queue_is_empty(self):
         self.repository.claim_next_run = AsyncMock(return_value=None)
         handler = AsyncMock()
