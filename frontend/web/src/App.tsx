@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Building2, Check, CheckCircle2,
   ChevronDown, ChevronRight, CircleAlert, Clock3, FileSearch, Filter,
@@ -11,7 +11,7 @@ const API = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8001/api/v1").rep
 type Source = { source_id?: string; title?: string; category?: string; published_at?: string; snippet?: string; url?: string };
 type Lead = { id: number; company: string; industry: string; research_summary?: string | null; research_sources?: Source[]; email_subject?: string | null; email_body?: string | null; created_at?: string };
 type Opportunity = { title?: string; trigger?: string; why_relevant?: string; conversation_angle?: string; source_ids?: string[]; reasons?: string[] };
-type Run = { id: string; lead_id: number; status: string; current_step?: string | null; attempt_count: number; max_attempts: number; input_snapshot: { company?: string; industry?: string; research_sources?: Source[] }; result?: { outcome?: string; evidence_audit?: Record<string, number>; opportunities?: { accepted?: Opportunity[]; rejected?: Opportunity[] }; outreach_draft?: { subject?: string; body?: string } | null; outreach_validation?: { valid?: boolean; validated_claim_count?: number; findings?: { code?: string }[] } }; decision_note?: string | null; created_at: string };
+type Run = { id: string; lead_id: number; status: string; current_step?: string | null; attempt_count: number; max_attempts: number; input_snapshot: { company?: string; industry?: string; research_sources?: Source[] }; result?: { outcome?: string; evidence_audit?: Record<string, number>; opportunities?: { accepted?: Opportunity[]; rejected?: Opportunity[] }; outreach_draft?: { subject?: string; body?: string } | null; outreach_validation?: { valid?: boolean; validated_claim_count?: number; findings?: { code?: string }[] } }; decision_note?: string | null; error_message?: string | null; error_code?: string | null; created_at: string };
 type View = "Overview" | "Companies" | "Agent review";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -78,7 +78,7 @@ export default function App() {
   const active = runs.filter(item => item.status === "queued" || item.status === "running").length;
   const drafts = leads.filter(item => Boolean(item.email_body)).length;
 
-  async function startResearch(event: React.FormEvent) {
+  async function startResearch(event: FormEvent) {
     event.preventDefault();
     if (!company.trim() || !industry.trim()) return;
     setBusy(true); setError(""); setNotice("");
