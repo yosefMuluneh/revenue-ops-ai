@@ -22,6 +22,19 @@ def _text_requires_normalization(value: str) -> bool:
 def _contains_unsupported_commercial_inference(value: str) -> bool:
     """Flag sales-intent claims that are not established by company evidence."""
     patterns = (
+        # Unsupported inference that financial performance creates spend capacity.
+        r"\b(?:healthy|strong|improved|robust)\s+(?:cash\s+flow|balance\s+sheet|financials?)\b",
+        r"\b(?:potential|available|additional|greater|more)\s+(?:budget|spending\s+capacity|investment\s+capacity|financial\s+headroom)\b",
+        r"\b(?:budget|spending\s+capacity|investment\s+capacity)\b.{0,60}\b(?:available|availability|for\s+(?:further|additional|new))\b",
+        r"\bcapacity\s+to\s+invest\b",
+        # Unsupported inference that a named partnership grants access or a route to market.
+        r"\bco[ -]?sell(?:ing)?\b",
+        r"\bjoint\s+go[ -]?to[ -]?market\b",
+        r"\bgo[ -]?to[ -]?market\s+(?:resources|access|channels?)\b",
+        r"\baccess\s+.{0,50}\b(?:joint\s+)?(?:go[ -]?to[ -]?market|partner(?:ship)?|sales)\s+(?:resources|channels?|opportunities)\b",
+        r"\b(?:leverage|leveraging|use|using)\s+.{0,70}\b(?:initiative|partnership)\b.{0,70}\b(?:our|own|vendor|solution|roadmap|offering)\b",
+        r"\bplatform\s+for\s+(?:co[ -]?selling|third[ -]?party|external)\b",
+        # Explicit third-party demand or procurement assumptions.
         r"\b(?:external|third.party|outside)\s+(?:vendors?|providers?|partners?)\b",
         r"\b(?:vendors?|providers?)\s+(?:could|can|may|might)\s+help\b",
         r"\b(?:potential|growing|strong|clear)\s+interest\s+(?:in|for)\s+(?:expanding|additional|new|external)\b",
