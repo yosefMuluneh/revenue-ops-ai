@@ -5,8 +5,9 @@ from app.models.lead import Lead
 
 
 class LeadRepository:
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession, workspace_id: str):
         self.session = session
+        self.workspace_id = workspace_id
 
     async def create_or_update_lead(
         self,
@@ -16,7 +17,10 @@ class LeadRepository:
         research_sources: list[dict] | None = None,
     ) -> Lead:
         result = await self.session.execute(
-            select(Lead).where(Lead.workspace_id == self.workspace_id, Lead.company.ilike(company))
+            select(Lead).where(
+                Lead.workspace_id == self.workspace_id,
+                Lead.company.ilike(company),
+            )
         )
         existing_lead = result.scalar_one_or_none()
 
@@ -29,6 +33,7 @@ class LeadRepository:
             return existing_lead
 
         new_lead = Lead(
+            workspace_id=self.workspace_id,
             company=company,
             industry=industry,
             research_summary=research,
@@ -40,14 +45,20 @@ class LeadRepository:
 
     async def get_lead_by_id(self, lead_id: int) -> Lead | None:
         result = await self.session.execute(
-            select(Lead).where(Lead.id == lead_id, Lead.workspace_id == self.workspace_id)
+            select(Lead).where(
+                Lead.id == lead_id,
+                Lead.workspace_id == self.workspace_id,
+            )
         )
         return result.scalar_one_or_none()
 
     async def update_lead_email(self, lead_id: int, subject: str, body: str) -> None:
         await self.session.execute(
             update(Lead)
-            .where(Lead.id == lead_id, Lead.workspace_id == self.workspace_id)
+            .where(
+                Lead.id == lead_id,
+                Lead.workspace_id == self.workspace_id,
+            )
             .values(
                 email_subject=subject,
                 email_body=body,
@@ -57,5 +68,7 @@ class LeadRepository:
         await self.session.commit()
 
     async def get_all_leads(self):
-        result = await self.session.execute(select(Lead).where(Lead.workspace_id == self.workspace_id))
+        result = await self.session.execute(
+            select(Lead).where(Lead.workspace_id == self.workspace_id)
+        )
         return result.scalars().all()
