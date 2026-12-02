@@ -189,3 +189,45 @@ class AgentEvidenceValidatorTests(TestCase):
             "claim_0_not_in_body",
             [item["code"] for item in result["findings"]],
         )
+
+    def test_rejects_unresolved_template_placeholder(self):
+        draft = {
+            "subject": "A thought on your new platform",
+            "body": (
+                "Hi Example Corp team. " + self.candidate["trigger"]
+                + " Best regards, [Your Name]"
+            ),
+            "claims": [{
+                "statement": self.candidate["trigger"],
+                "source_ids": ["S01"],
+            }],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], self.sources)
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "unresolved_template_placeholder",
+            [item["code"] for item in result["findings"]],
+        )
+
+    def test_rejects_malformed_congratulatory_construction(self):
+        draft = {
+            "subject": "Strong first-quarter results",
+            "body": (
+                "Congratulations on Example Corp's revenue rose 19% this quarter. "
+                + self.candidate["trigger"]
+            ),
+            "claims": [{
+                "statement": self.candidate["trigger"],
+                "source_ids": ["S01"],
+            }],
+        }
+
+        result = validate_outreach_draft(draft, [self.candidate], self.sources)
+
+        self.assertFalse(result["valid"])
+        self.assertIn(
+            "awkward_congratulatory_construction",
+            [item["code"] for item in result["findings"]],
+        )
