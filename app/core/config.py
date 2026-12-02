@@ -5,7 +5,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     PROJECT_NAME: str = "RevOps AI Engine"
 
+    # Runtime API connections must use the non-owner, non-BYPASSRLS role.
     DATABASE_URL: str
+    # Alembic is the only process that should use the migration/admin role.
+    MIGRATION_DATABASE_URL: str | None = None
+    # The standalone worker has a distinct, narrowly privileged BYPASSRLS role.
+    WORKER_DATABASE_URL: str | None = None
 
     CLERK_SECRET_KEY: str | None = None
     CLERK_JWT_KEY: str | None = None
