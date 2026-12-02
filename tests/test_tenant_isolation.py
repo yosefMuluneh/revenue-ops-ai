@@ -55,7 +55,7 @@ class TenantRepositoryScopeTests(unittest.IsolatedAsyncioTestCase):
         statement = connection.execute.call_args.args[0]
         self.assertIn("set_config('app.workspace_id'", str(statement))
         self.assertEqual(
-            connection.execute.call_args.kwargs["params"]["workspace_id"],
+            connection.execute.call_args.args[1]["workspace_id"],
             "workspace-a",
         )
 
